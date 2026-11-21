@@ -3,7 +3,6 @@ import {client} from "../PointManager.js";
 import {getGuildsForClan, getServerContext} from "../BotSettingProvider.js";
 import {ClanGame} from "./ClanGame.js";
 import {BulkPointTransaction} from "./BulkPointTransaction.js";
-import {createServerContext} from "./ServerContext.js";
 
 let messageCache: { [key: Snowflake]: { msg: Message, timestamp: number, original: string, transaction: BulkPointTransaction } } = {};
 
@@ -11,15 +10,15 @@ export async function sendToFeed(clan: string, message: string, points: number, 
 	for (const guild of getGuildsForClan(clan)) {
 		const g = client.guilds.cache.get(guild);
 		if (!g) continue;
-		const context = getServerContext(guild);
+		const context = getServerContext(g);
 		if (!context) continue;
-		if (!context.win_feed) continue;
+		if (!context.getSettings().win_feed) continue;
 		// TODO: Use getWinFeedChannel once we have a proper guild context
-		const channel = g.channels.cache.get(context.win_feed);
+		const channel = g.channels.cache.get(context.getSettings().win_feed!);
 		if (!channel || !(channel instanceof TextChannel || channel instanceof NewsChannel)) continue;
 
-		let buttons = context.factor_buttons.map(( factor, index ) =>
-			new ButtonBuilder().setCustomId(`claim_factor_${index}`).setLabel(context.factor_buttons[index].name).setStyle(ButtonStyle.Primary)
+		let buttons = context.getSettings().factor_buttons.map(( factor, index ) =>
+			new ButtonBuilder().setCustomId(`claim_factor_${index}`).setLabel(context.getSettings().factor_buttons[index].name).setStyle(ButtonStyle.Primary)
 		 );
 
 		if (buttons.length === 0) {
@@ -34,15 +33,14 @@ export async function sendToFeed(clan: string, message: string, points: number, 
 			]
 		}).catch(() => {});
 		if (!msg) continue;
-		// TODO: Migrate this to getActiveMultiplier
-		messageCache[msg.id] = {msg, timestamp: Date.now(), original: message, transaction: new BulkPointTransaction(g, context.multiplier, points, 1)};
+		messageCache[msg.id] = {msg, timestamp: Date.now(), original: message, transaction: new BulkPointTransaction(g, context.getActiveMultiplier(), points, 1)};
 	}
 }
 
 export async function handleFeedInteraction(interaction: Interaction) {
 	if (!interaction.isButton() || !(interaction.member instanceof GuildMember)) return;
 	if (interaction.customId !== "claim" && !interaction.customId.startsWith("claim_factor_")) return;
-	const context = createServerContext(interaction.guild);
+	const context = getServerContext(interaction.guild);
 	if (!context) return;
 	const message = interaction.message;
 	if (!message) return;

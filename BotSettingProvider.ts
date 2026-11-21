@@ -1,13 +1,15 @@
 import * as fs from "fs";
-import {Snowflake} from "discord.js";
-import {rewards} from "./PointManager.js";
+import {Guild, Snowflake} from "discord.js";
+import {client} from "./PointManager.js";
 import {subscribe} from "./util/GameDataDistributor.js";
+import {LimitedServerSettings, ServerContext} from "./util/ServerContext.js";
+import {db} from "./db/DataBaseManager.js";
 
 export interface MultiplierSetting {
 	amount: number,
 	end: number | null,
 	description: string
-};
+}
 
 export interface ServerSetting {
 	roles: "all" | "highest",
@@ -18,25 +20,33 @@ export interface ServerSetting {
 	log_channel_id: string,
 	update_channel_id: string,
 	mod_roles: Snowflake[],
-	rewards: { role_id: string, type: "points" | "wins", count: number }[],
+	rewards: {role_id: string, type: "points" | "wins", count: number}[],
 	multiplier: MultiplierSetting | null,
-	webhooks: { clan: string, url: string, channel: Snowflake }[],
+	webhooks: {clan: string, url: string, channel: Snowflake}[],
 	win_feed: Snowflake | null,
 	claim_channel: Snowflake | null,
 	claim_channel_description: string | null,
-	factor_buttons: { name: string, factor: number }[],
+	factor_buttons: {name: string, factor: number}[],
 	status: number // first bit: 1 = points imported from 3rd party
 }
 
+const rawServers: Map<Snowflake, ServerSetting> = new Map()
+const servers: Map<Snowflake, ServerContext> = new Map();
+
 import rawSettings from "./settings.json" with {type: "json"};
-import {LimitedServerSettings} from "./util/ServerContext.js";
+rawSettings.forEach((raw: Partial<ServerSetting>) => {
+	if (!raw.guild_id) throw new Error("Found guild settings without a guild_id");
+	rawServers.set(raw.guild_id, {...getDefaults(raw.guild_id), ...raw});
+});
+
 const settings = rawSettings.map((raw: Partial<ServerSetting>) => {
 	if (!raw.guild_id) throw new Error("Found guild settings without a guild_id");
 	return {...getDefaults(raw.guild_id), ...raw};
 });
-const indices: { [key: Snowflake]: number } = {};
-const clanCache: { [key: string]: Snowflake[] } = {};
+const indices: {[key: Snowflake]: number} = {};
+const clanCache: {[key: string]: Snowflake[]} = {};
 
+// TODO: remove this legacy initialization
 for (const i in settings) {
 	indices[settings[i].guild_id] = parseInt(i);
 
@@ -48,9 +58,35 @@ for (const i in settings) {
 		clanCache[tag].push(settings[i].guild_id);
 	}
 
-	rewards.loadRewards(settings[i]);
 	for (const webhook of settings[i].webhooks) {
 		subscribe(webhook.clan, webhook.url);
+	}
+}
+
+await tryInitializeAll();
+
+function tryInitialize(guild: Guild) {
+	const settings = rawServers.get(guild.id);
+	if (settings) {
+		const context = new ServerContext(guild, settings);
+		servers.set(guild.id, context);
+		rawServers.delete(guild.id);
+
+		context.rewards.loadRewards(settings);
+	}
+}
+
+async function tryInitializeAll() {
+	for (const id of rawServers.keys()) {
+		const guild = await client.guilds.fetch(id).catch(e => {
+			if (e.code === 10004) { // Unknown guild (either guild no longer exist or we don't have access to it anymore)
+				console.log(`Removed unknown guild ${guild}`);
+				rawServers.delete(id);
+				db.control.deleteGuild({guild: id});
+			}
+			return null;
+		});
+		if (guild) tryInitialize(guild);
 	}
 }
 
@@ -66,15 +102,14 @@ export function updateSettings() {
 	});
 }
 
-//TODO: Move the setting-handling part of BotUserContext here and make this private
-export function getServerContext(guild: Snowflake): ServerSetting | null {
-	if (indices.hasOwnProperty(guild)) {
-		return settings[indices[guild]];
-	}
-	return null;
+export function getServerContext(guild: Guild | null): ServerContext | null {
+	if (!guild) return null;
+	tryInitialize(guild);
+	return servers.get(guild.id) || null;
 }
 
 export function setServerSetting(setting: ServerSetting) {
+	rawServers.set(setting.guild_id, setting);
 	if (!indices.hasOwnProperty(setting.guild_id)) {
 		indices[setting.guild_id] = Object.keys(indices).length;
 		console.log(`Added new server ${setting.guild_id} at index ${settings.length}`);
@@ -84,6 +119,9 @@ export function setServerSetting(setting: ServerSetting) {
 }
 
 export function removeServerSetting(guild: Snowflake) {
+	rawServers.delete(guild);
+	servers.delete(guild);
+
 	if (indices.hasOwnProperty(guild)) {
 		updateClanTag(settings[indices[guild]], null);
 		settings.splice(indices[guild], 1);

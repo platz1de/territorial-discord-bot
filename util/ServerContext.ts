@@ -1,15 +1,18 @@
 import {ColorResolvable, EmbedBuilder, Guild, GuildMember, Interaction, Message, TextChannel, User} from "discord.js";
-import {getServerContext, type MultiplierSetting, ServerSetting, updateSettings} from "../BotSettingProvider.js";
+import {type MultiplierSetting, ServerSetting, updateSettings} from "../BotSettingProvider.js";
+import {RewardManager} from "./RewardManager.js";
 
 export type LimitedServerSettings = Omit<ServerSetting, "multiplier">;
 
 export class ServerContext {
 	readonly guild: Guild;
 	private readonly settings: ServerSetting;
+	readonly rewards: RewardManager;
 
 	constructor(guild: Guild, settings: ServerSetting) {
 		this.guild = guild;
 		this.settings = settings;
+		this.rewards = new RewardManager(guild.id);
 	}
 
 	// TODO: remove undefined and null from this signature
@@ -57,11 +60,4 @@ export class ServerContext {
 			]
 		}).catch(console.error);
 	}
-}
-
-export function createServerContext(guild: Guild | null): ServerContext | null {
-	if (!guild) return null;
-	const settings = getServerContext(guild.id);
-	if (!settings) return null;
-	return new ServerContext(guild, settings);
 }

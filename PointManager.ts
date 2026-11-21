@@ -2,13 +2,14 @@ import {Client, Collection, ContextMenuCommandBuilder, Events, GatewayIntentBits
 import * as rewards from "./util/RewardManager.js";
 import {sendUninitializedError} from "./util/EmbedUtil.js";
 import {handleDialog, hasDialog} from "./util/SetupDialogUtil.js";
-import {removeServerSetting} from "./BotSettingProvider.js";
+import {getServerContext, removeServerSetting} from "./BotSettingProvider.js";
 import {handleMessage} from "./util/EntryMessageHandler.js";
 import {handleFeedInteraction} from "./util/ClaimWinFeed.js";
 import {handleChannelInteraction} from "./util/ClaimWinChannel.js";
 import {showProfileEmbed} from "./commands/ProfileCommand.js";
 import rawSettings from "./config.json" with { type: "json" };
 import {db} from "./db/DataBaseManager.js";
+import {ServerContext} from "./util/ServerContext.js";
 
 export interface config { token: string, unbelieva_app_id: string, unbelieva_bot_token: string, endpoint_self: string, btt_api_url: string, wss_secret: string, bot_owner: string};
 export const config: config = rawSettings as config;
@@ -59,7 +60,7 @@ client.once(Events.ClientReady, async () => {
 client.on(Events.InteractionCreate, async interaction => {
 	if (interaction.isContextMenuCommand()) {
 		if (!(interaction.member instanceof GuildMember)) return;
-		const context = createServerContext(interaction.guild);
+		const context = getServerContext(interaction.guild);
 		if (!context) return;
 		if (interaction.commandType === ApplicationCommandType.User) {
 			let id = interaction.targetId;
@@ -69,7 +70,7 @@ client.on(Events.InteractionCreate, async interaction => {
 		} else if (interaction.commandType === ApplicationCommandType.Message) {
 			let id = interaction.targetId;
 			if (!id) return;
-			let message = await interaction.channel?.messages.fetch(id);
+			let message = await interaction.channel?.messages.fetch(id).catch(() => null);
 			if (!message) return;
 			await interaction.deferReply({flags: MessageFlags.Ephemeral});
 			await showProfileEmbed(context, interaction.user, message.author.id, 0, interaction.editReply);
@@ -80,7 +81,7 @@ client.on(Events.InteractionCreate, async interaction => {
 	handleChannelInteraction(interaction).catch(console.error);
 	if (!interaction.isChatInputCommand() || !(interaction.member instanceof GuildMember)) return;
 	try {
-		const context = createServerContext(interaction.guild);
+		const context = getServerContext(interaction.guild);
 		const command = commandRegistry.get(interaction.commandName);
 
 		if (!command) {
@@ -110,7 +111,7 @@ client.on(Events.MessageCreate, async message => {
 	if (message.author.bot || !message.guild) return;
 	if (message.content === "") return; //Ignore empty messages (missing indent)
 	try {
-		let context = createServerContext(message.guild);
+		let context = getServerContext(message.guild);
 		if (!context) {
 			if (hasDialog(message)) handleDialog(message as Message<true>);
 			else await message.reply(sendUninitializedError(message.author));
@@ -172,6 +173,5 @@ client.login(config.token).then(() => console.log("Authenticated to Discord API!
 
 import "./util/APIServer.js";
 import "./util/WebSocketServer.js";
-import {createServerContext, ServerContext} from "./util/ServerContext.js";
 
 export {rewards};

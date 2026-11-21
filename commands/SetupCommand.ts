@@ -2,13 +2,13 @@ import {ChatInputCommandInteraction, PermissionFlagsBits, SlashCommandBuilder} f
 import {GenericCommand} from "../PointManager.js";
 import {createErrorEmbed} from "../util/EmbedUtil.js";
 import {startDialog} from "../util/SetupDialogUtil.js";
-import {createServerContext} from "../util/ServerContext.js";
+import {getServerContext} from "../BotSettingProvider.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("setup").setDescription("Start the setup assistant")
 		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 	execute: async (interaction: ChatInputCommandInteraction) => {
-		if (createServerContext(interaction.guild)) {
+		if (getServerContext(interaction.guild)) {
 			await interaction.editReply(createErrorEmbed(interaction.user, "This server has already been set up!"));
 			return;
 		}

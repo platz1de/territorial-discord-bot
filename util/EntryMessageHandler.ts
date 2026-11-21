@@ -6,7 +6,6 @@ import {tryMultiplierEntryMessage} from "../commands/MultiplierCommand.js";
 import {tryLeaderboardEntryMessage} from "../commands/LeaderboardCommand.js";
 import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, Message, NewsChannel, TextChannel} from "discord.js";
 import {getServerContext} from "../BotSettingProvider.js";
-import {createServerContext} from "./ServerContext.js";
 
 export async function handleMessage(message: Message) {
 	let content = message.content;
@@ -46,7 +45,7 @@ export async function handleMessage(message: Message) {
 			await i.editReply("Message sent!");
 			let sent = 0;
 			for (const guild of client.guilds.cache.values()) {
-				const settings = getServerContext(guild.id);
+				const settings = getServerContext(guild)?.getSettings();
 				if (!settings) continue;
 				if (!settings.update_channel_id) continue;
 				const channel = guild.channels.cache.get(settings.update_channel_id);
@@ -58,7 +57,7 @@ export async function handleMessage(message: Message) {
 		return;
 	}
 
-	const context = createServerContext(message.guild);
+	const context = getServerContext(message.guild);
 	if (!context) return;
 
 	let ret = await tryLeaderboardEntryMessage(context, message, content);

@@ -1,5 +1,5 @@
 import {ActionRowBuilder, AttachmentBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, Message, SlashCommandBuilder, Snowflake, User} from "discord.js";
-import {client, PointCommand, rewards} from "../PointManager.js";
+import {client, PointCommand} from "../PointManager.js";
 import {format} from "../util/EmbedUtil.js";
 import {renderDualChart} from "../util/GraphRenderer.js";
 import {buildMessageReplyContext} from "../util/InteractionContext.js";
@@ -30,7 +30,7 @@ export async function showProfileEmbed(context: ServerContext, user: User, targe
 			);
 			break;
 		case 1:
-			const next: { role: Snowflake, has: number, needs: number }[] = await rewards.getProgress(target, context.guild);
+			const next: { role: Snowflake, has: number, needs: number }[] = await context.rewards.getProgress(target);
 			embed.addFields(
 				next.length > 0 ? {name: "Next Reward", value: next.map(r => `<@&${r.role}>\n[${'🟦'.repeat(Math.floor(r.has / r.needs * 10))}${'⬜'.repeat(10 - Math.floor(r.has / r.needs * 10))}] ${r.has}/${r.needs} (${Math.floor(r.has / r.needs * 100)}%)`).join("\n\n")}
 					: {name: "All done", value: "You already have all the rewards, good job!"}

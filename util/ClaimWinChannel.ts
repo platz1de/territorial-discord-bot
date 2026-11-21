@@ -2,7 +2,8 @@ import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder, Guil
 import {client} from "../PointManager.js";
 import {getCacheForClan} from "./GameDataDistributor.js";
 import {BulkPointTransaction} from "./BulkPointTransaction.js";
-import {createServerContext, LimitedServerSettings} from "./ServerContext.js";
+import {LimitedServerSettings} from "./ServerContext.js";
+import {getServerContext} from "../BotSettingProvider.js";
 
 export async function getOrSendMessage(context: LimitedServerSettings) {
 	if (!context.claim_channel) return;
@@ -52,7 +53,7 @@ export async function getOrSendMessage(context: LimitedServerSettings) {
 export async function handleChannelInteraction(interaction: Interaction) {
 	if (interaction.isButton() && interaction.member instanceof GuildMember) {
 		if (interaction.customId !== "claim_channel" && !interaction.customId.startsWith("claim_channel_factor_")) return;
-		const context = createServerContext(interaction.guild);
+		const context = getServerContext(interaction.guild);
 		if (!context) return;
 		let clan = context.getSettings().tag;
 		if (!clan) {
@@ -94,7 +95,7 @@ export async function handleChannelInteraction(interaction: Interaction) {
 		}).catch(() => {});
 	} else if (interaction.isStringSelectMenu() && interaction.member instanceof GuildMember) {
 		if (interaction.customId !== "claim_channel") return;
-		const context = createServerContext(interaction.guild);
+		const context = getServerContext(interaction.guild);
 		if (!context) return;
 		let value = interaction.values[0];
 		let parts = value.split("-");

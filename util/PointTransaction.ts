@@ -1,9 +1,8 @@
 import {Guild, Snowflake, userMention} from "discord.js";
 import {normalizeChanges, RewardAnswer} from "./RewardManager.js";
 import {format, toRewardString} from "./EmbedUtil.js";
-import {MultiplierSetting} from "../BotSettingProvider.js";
+import {getServerContext, MultiplierSetting} from "../BotSettingProvider.js";
 import {db} from "../db/DataBaseManager.js";
-import {rewards} from "../PointManager.js";
 
 export async function createPointTransaction(member: Snowflake, guild: Guild, multiplier: MultiplierSetting | null, points: number, wins: number) {
 	const transaction = new PointTransaction(member, guild, multiplier);
@@ -43,6 +42,9 @@ export class PointTransaction {
 		if (isNaN(newPoints) || isNaN(newWins)) throw new Error("Invalid arguments");
 		if (newPoints === this.points && newWins === this.wins) return;
 
+		const context = getServerContext(this.guild);
+		if (!context) return;
+
 		const pointDiff = Math.ceil(newPoints * (this.multiplier ? this.multiplier.amount : 1)) - Math.ceil(this.points * (this.multiplier ? this.multiplier.amount : 1));
 		newWins = Math.round(newWins);
 
@@ -50,8 +52,8 @@ export class PointTransaction {
 		const row = db.total.modify({guild: this.guild.id, member: this.member, points: pointDiff, wins: newWins - this.wins});
 
 		const rewardChanges = await this.guild.members.fetch(this.member).then(async member =>
-			(await rewards.checkChanges(member, "points", row.points - pointDiff, row.points))
-				.concat(await rewards.checkChanges(member, "wins", row.wins - newWins - this.wins, row.wins)))
+			(await context.rewards.checkChanges(member, "points", row.points - pointDiff, row.points))
+				.concat(await context?.rewards.checkChanges(member, "wins", row.wins - newWins - this.wins, row.wins)))
 			.catch(() => []);
 
 		this.rewards = normalizeChanges(this.rewards, rewardChanges);

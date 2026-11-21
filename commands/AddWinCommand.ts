@@ -111,7 +111,7 @@ export async function tryAddEntryMessage(context: ServerContext, message: Messag
 		for (const mention of mentions) {
 			// @ts-ignore
 			const id = mention.match(/<@!?(\d+)>/)[1];
-			const member = await context.guild.members.fetch(id);
+			const member = await context.guild.members.fetch(id).catch(() => null);
 			if (member) targets.push(member.id);
 		}
 	}

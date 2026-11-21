@@ -1,6 +1,6 @@
 import {getDefaults, ServerSetting, setServerSetting} from "../BotSettingProvider.js";
 import {ChatInputCommandInteraction, GuildMember, Message, PermissionFlagsBits} from "discord.js";
-import {getCommandId, rewards} from "../PointManager.js";
+import {getCommandId} from "../PointManager.js";
 
 interface SetupDialog {
 	data: ServerSetting,
@@ -143,7 +143,6 @@ export function handleDialog(message: Message<true>) {
 			return;
 		}
 		setServerSetting(dialogue.data);
-		rewards.loadRewards(dialogue.data);
 		message.reply({
 			embeds: [{
 				title: "Setup finished",

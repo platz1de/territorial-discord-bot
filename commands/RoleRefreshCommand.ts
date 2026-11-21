@@ -1,5 +1,5 @@
 import {ChatInputCommandInteraction, PermissionFlagsBits, SlashCommandBuilder} from "discord.js";
-import {PointCommand, rewards} from "../PointManager.js";
+import {PointCommand} from "../PointManager.js";
 import {Reward} from "../util/RewardManager.js";
 import {ServerContext} from "../util/ServerContext.js";
 
@@ -9,14 +9,14 @@ export default {
 		.setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles),
 	execute: async (interaction: ChatInputCommandInteraction, context: ServerContext) => {
 		const user = interaction.options.getUser("member", true);
-		const member = await context.guild.members.fetch(user.id);
+		const member = await context.guild.members.fetch(user.id).catch(() => null);
 		if (!member) {
 			await interaction.editReply("Invalid member");
 			return;
 		}
-		const eligible: Reward[] = await rewards.calculateEligibleRoles(user.id, context.guild);
+		const eligible: Reward[] = await context.rewards.calculateEligibleRoles(user.id);
 		if (context.getSettings().roles === "highest") {
-			const filtered = rewards.filterByHierarchy(eligible);
+			const filtered = context.rewards.filterByHierarchy(eligible);
 			if (filtered.length > 0) {
 				const eligibleRoles = eligible.map(r => r.role_id);
 				let newRoles = filtered.map(r => r.role_id);

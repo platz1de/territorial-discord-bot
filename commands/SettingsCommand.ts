@@ -1,8 +1,8 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, GuildMember, NewsChannel, PermissionFlagsBits, SlashCommandBuilder, TextChannel} from "discord.js";
 import {updateClanTag, updateSettings} from "../BotSettingProvider.js";
-import {client, getCommandId, PointCommand, rewards} from "../PointManager.js";
+import {client, getCommandId, PointCommand} from "../PointManager.js";
 import {getOrSendMessage} from "../util/ClaimWinChannel.js";
-import {LimitedServerSettings, ServerContext} from "../util/ServerContext.js";
+import {ServerContext} from "../util/ServerContext.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("settings").setDescription("Change server settings")
@@ -32,7 +32,7 @@ export default {
 			await showSettingsEmbed(interaction, context, 0);
 			return;
 		}
-		await handleSetting(interaction, context.getSettings(), sub);
+		await handleSetting(interaction, context, sub);
 	}
 } as PointCommand;
 
@@ -104,7 +104,7 @@ async function showSettingsEmbed(interaction: ChatInputCommandInteraction, conte
 		if (!guild.roles.cache.has(role.role_id)) {
 			changes.push(`Removed invalid role ${role.role_id} from the reward roles`);
 			settings.rewards.splice(settings.rewards.indexOf(role), 1);
-			rewards.loadRewards(settings);
+			context.rewards.loadRewards(settings);
 		} else if (guild.roles.cache.get(role.role_id)?.editable !== true) {
 			changes.push(`I don't have permission to give out <@&${role.role_id}>`);
 		}
@@ -221,7 +221,8 @@ function getSettingsFields(context: ServerContext, page: number): { name: string
 	}
 }
 
-async function handleSetting(data: ChatInputCommandInteraction, settings: LimitedServerSettings, index: string) {
+async function handleSetting(data: ChatInputCommandInteraction, context: ServerContext, index: string) {
+	const settings = context.getSettings();
 	const member = data.member;
 	if (!(member instanceof GuildMember)) return;
 	if (index === "toggleroles") {
@@ -366,7 +367,7 @@ async function handleSetting(data: ChatInputCommandInteraction, settings: Limite
 					count: amount
 				});
 				await data.editReply(`Added <@&${roleId}> as a reward role for ${amount} ${type === 0 ? "points" : "wins"}!`);
-				rewards.loadRewards(settings);
+				context.rewards.loadRewards(settings);
 				break;
 			case "removerewardrole":
 				const roleId2 = role.id;
@@ -376,7 +377,7 @@ async function handleSetting(data: ChatInputCommandInteraction, settings: Limite
 				}
 				settings.rewards.splice(settings.rewards.findIndex((r) => r.role_id === roleId2), 1);
 				await data.editReply(`Removed <@&${roleId2}> as a reward role!`);
-				rewards.loadRewards(settings);
+				context.rewards.loadRewards(settings);
 				break;
 		}
 	}
