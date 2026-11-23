@@ -1,20 +1,15 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder, GuildMember, Interaction, Message, MessageFlags, NewsChannel, Snowflake, TextChannel} from "discord.js";
-import {client} from "../PointManager.js";
-import {getGuildsForClan, getServerContext} from "../BotSettingProvider.js";
+import {getServerContext, getServersForClan} from "../BotSettingProvider.js";
 import {ClanGame} from "./ClanGame.js";
 import {BulkPointTransaction} from "./BulkPointTransaction.js";
 
 let messageCache: { [key: Snowflake]: { msg: Message, timestamp: number, original: string, transaction: BulkPointTransaction } } = {};
 
 export async function sendToFeed(clan: string, message: string, points: number, gameDetails: ClanGame) {
-	for (const guild of getGuildsForClan(clan)) {
-		const g = client.guilds.cache.get(guild);
-		if (!g) continue;
-		const context = getServerContext(g);
-		if (!context) continue;
+	for (const context of getServersForClan(clan)) {
 		if (!context.getSettings().win_feed) continue;
 		// TODO: Use getWinFeedChannel once we have a proper guild context
-		const channel = g.channels.cache.get(context.getSettings().win_feed!);
+		const channel = context.guild.channels.cache.get(context.getSettings().win_feed!);
 		if (!channel || !(channel instanceof TextChannel || channel instanceof NewsChannel)) continue;
 
 		let buttons = context.getSettings().factor_buttons.map(( factor, index ) =>
@@ -33,7 +28,7 @@ export async function sendToFeed(clan: string, message: string, points: number, 
 			]
 		}).catch(() => {});
 		if (!msg) continue;
-		messageCache[msg.id] = {msg, timestamp: Date.now(), original: message, transaction: new BulkPointTransaction(g, context.getActiveMultiplier(), points, 1)};
+		messageCache[msg.id] = {msg, timestamp: Date.now(), original: message, transaction: new BulkPointTransaction(context.guild, context.getActiveMultiplier(), points, 1)};
 	}
 }
 

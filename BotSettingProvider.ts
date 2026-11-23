@@ -1,9 +1,9 @@
 import * as fs from "fs";
 import {Guild, Snowflake} from "discord.js";
 import {client} from "./PointManager.js";
-import {subscribe} from "./util/GameDataDistributor.js";
-import {LimitedServerSettings, ServerContext} from "./util/ServerContext.js";
-import {db} from "./db/DataBaseManager.js";
+import {ServerContext} from "./util/ServerContext.js";
+import rawSettings from "./settings.json" with {type: "json"};
+import {subscribe, unsubscribe} from "./util/GameDataDistributor.js";
 
 export interface MultiplierSetting {
 	amount: number,
@@ -30,72 +30,37 @@ export interface ServerSetting {
 	status: number // first bit: 1 = points imported from 3rd party
 }
 
-const rawServers: Map<Snowflake, ServerSetting> = new Map()
-const servers: Map<Snowflake, ServerContext> = new Map();
+let dirty = false;
+const servers: Map<Snowflake, ServerSetting> = new Map();
+const contexts: Map<Snowflake, ServerContext> = new Map();
+const clanCache: Map<string, Set<ServerContext>> = new Map();
 
-import rawSettings from "./settings.json" with {type: "json"};
-rawSettings.forEach((raw: Partial<ServerSetting>) => {
-	if (!raw.guild_id) throw new Error("Found guild settings without a guild_id");
-	rawServers.set(raw.guild_id, {...getDefaults(raw.guild_id), ...raw});
-});
-
-const settings = rawSettings.map((raw: Partial<ServerSetting>) => {
-	if (!raw.guild_id) throw new Error("Found guild settings without a guild_id");
-	return {...getDefaults(raw.guild_id), ...raw};
-});
-const indices: {[key: Snowflake]: number} = {};
-const clanCache: {[key: string]: Snowflake[]} = {};
-
-// TODO: remove this legacy initialization
-for (const i in settings) {
-	indices[settings[i].guild_id] = parseInt(i);
-
-	let tag = settings[i].tag;
-	if (tag !== null) {
-		if (!clanCache.hasOwnProperty(tag)) {
-			clanCache[tag] = [];
+export function loadSettings(): void {
+	for (const saved of rawSettings as Partial<ServerSetting>[]) {
+		if (!saved.guild_id) throw new Error("Found guild settings without a guild_id");
+		const guild = client.guilds.cache.get(saved.guild_id);
+		if (!guild) {
+			console.log(`Skipping unknown guild ${saved.guild_id}`);
+			return;
 		}
-		clanCache[tag].push(settings[i].guild_id);
+
+		createServerContext(guild, {...getDefaults(saved.guild_id), ...saved});
 	}
 
-	for (const webhook of settings[i].webhooks) {
-		subscribe(webhook.clan, webhook.url);
-	}
-}
-
-await tryInitializeAll();
-
-function tryInitialize(guild: Guild) {
-	const settings = rawServers.get(guild.id);
-	if (settings) {
-		const context = new ServerContext(guild, settings);
-		servers.set(guild.id, context);
-		rawServers.delete(guild.id);
-
-		context.rewards.loadRewards(settings);
-	}
-}
-
-async function tryInitializeAll() {
-	for (const id of rawServers.keys()) {
-		const guild = await client.guilds.fetch(id).catch(e => {
-			if (e.code === 10004) { // Unknown guild (either guild no longer exist or we don't have access to it anymore)
-				console.log(`Removed unknown guild ${guild}`);
-				rawServers.delete(id);
-				db.control.deleteGuild({guild: id});
-			}
-			return null;
-		});
-		if (guild) tryInitialize(guild);
-	}
+	setInterval(() => {
+		if (dirty) {
+			updateSettings();
+			dirty = false;
+		}
+	}, 60 * 1000);
 }
 
 export function getDefaults(guild: Snowflake): ServerSetting {
 	return {roles: "all", auto_points: false, guild_id: guild, tag: null, channel_id: [], log_channel_id: "", update_channel_id: "", mod_roles: [], rewards: [], multiplier: null, webhooks: [], win_feed: null, claim_channel: null, claim_channel_description: null, factor_buttons: [], status: 0};
 }
 
-export function updateSettings() {
-	fs.writeFile("./settings.json", JSON.stringify(settings, null, 4), (err) => {
+function updateSettings() {
+	fs.writeFile("./settings.json", JSON.stringify(Array.from(servers), null, 4), (err) => {
 		if (err) {
 			console.error(err);
 		}
@@ -104,53 +69,63 @@ export function updateSettings() {
 
 export function getServerContext(guild: Guild | null): ServerContext | null {
 	if (!guild) return null;
-	tryInitialize(guild);
-	return servers.get(guild.id) || null;
+	return contexts.get(guild.id) || null;
 }
 
-export function setServerSetting(setting: ServerSetting) {
-	rawServers.set(setting.guild_id, setting);
-	if (!indices.hasOwnProperty(setting.guild_id)) {
-		indices[setting.guild_id] = Object.keys(indices).length;
-		console.log(`Added new server ${setting.guild_id} at index ${settings.length}`);
+export function createServerContext(guild: Guild, settings: ServerSetting) {
+	if (guild.id !== settings.guild_id) throw new Error(`Server id ${guild.id} does not match ${settings.guild_id} of settings`);
+	if (servers.has(guild.id)) throw new Error(`Server ${guild.id} already exists`);
+
+	const context = new ServerContext(guild, new Proxy(settings, {
+		set(target, prop, value, receiver) {
+			dirty = true;
+			return Reflect.set(target, prop, value, receiver);
+		}
+	}));
+
+	console.log(`Added new server ${guild.id}`);
+	servers.set(guild.id, settings);
+	contexts.set(guild.id, context);
+	dirty = true;
+
+	if (settings.tag) {
+		if (!clanCache.has(settings.tag)) {
+			clanCache.set(settings.tag, new Set());
+		}
+		clanCache.get(settings.tag)?.add(context);
 	}
-	settings[indices[setting.guild_id]] = setting;
-	updateSettings();
+
+	context.getWebhooks().forEach(webhook => subscribe(webhook.clan, webhook.url));
 }
 
 export function removeServerSetting(guild: Snowflake) {
-	rawServers.delete(guild);
+	const context = contexts.get(guild);
+	if (context) {
+		const tag = context.getClanTag();
+		if (tag) clanCache.get(tag)?.delete(context);
+
+		context.getWebhooks().forEach(webhook => unsubscribe(webhook.clan, webhook.url));
+	}
+
 	servers.delete(guild);
+	contexts.delete(guild);
+	dirty = true;
+}
 
-	if (indices.hasOwnProperty(guild)) {
-		updateClanTag(settings[indices[guild]], null);
-		settings.splice(indices[guild], 1);
-		delete indices[guild];
-		updateSettings();
-		for (const i in settings) {
-			indices[settings[i].guild_id] = parseInt(i);
+export function updateClanTag(context: ServerContext, newTag: string | null) {
+	const oldTag = context.getClanTag();
+	if (oldTag === newTag) return;
+
+	if (oldTag) clanCache.get(oldTag)?.delete(context);
+
+	if (newTag) {
+		if (!clanCache.has(newTag)) {
+			clanCache.set(newTag, new Set());
 		}
+		clanCache.get(newTag)?.add(context);
 	}
 }
 
-export function updateClanTag(context: LimitedServerSettings, tag: string | null) {
-	if (context.tag === tag) return;
-	if (context.tag !== null && clanCache.hasOwnProperty(context.tag)) {
-		clanCache[context.tag].splice(clanCache[context.tag].indexOf(context.guild_id), 1);
-	}
-	context.tag = tag;
-	if (tag !== null) {
-		if (!clanCache.hasOwnProperty(tag)) {
-			clanCache[tag] = [];
-		}
-		clanCache[tag].push(context.guild_id);
-	}
-	updateSettings();
-}
-
-export function getGuildsForClan(clan: string): Snowflake[] {
-	if (clanCache.hasOwnProperty(clan)) {
-		return clanCache[clan];
-	}
-	return [];
+export function getServersForClan(tag: string): ReadonlySet<ServerContext> {
+	return clanCache.get(tag) ?? new Set();
 }

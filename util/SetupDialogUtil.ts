@@ -1,4 +1,4 @@
-import {getDefaults, ServerSetting, setServerSetting} from "../BotSettingProvider.js";
+import {createServerContext, getDefaults, ServerSetting} from "../BotSettingProvider.js";
 import {ChatInputCommandInteraction, GuildMember, Message, PermissionFlagsBits} from "discord.js";
 import {getCommandId} from "../PointManager.js";
 
@@ -142,7 +142,7 @@ export function handleDialog(message: Message<true>) {
 			}).catch(console.error);
 			return;
 		}
-		setServerSetting(dialogue.data);
+		createServerContext(message.guild, dialogue.data);
 		message.reply({
 			embeds: [{
 				title: "Setup finished",

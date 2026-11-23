@@ -1,7 +1,5 @@
 import {ChatInputCommandInteraction, NewsChannel, PermissionFlagsBits, SlashCommandBuilder, TextChannel} from "discord.js";
 import {createConfirmationEmbed, createErrorEmbed} from "../util/EmbedUtil.js";
-import {subscribe} from "../util/GameDataDistributor.js";
-import {updateSettings} from "../BotSettingProvider.js";
 import {PointCommand} from "../PointManager.js";
 import {ServerContext} from "../util/ServerContext.js";
 
@@ -22,7 +20,7 @@ export default {
 			return;
 		}
 		let webhook;
-		for (const w of context.getSettings().webhooks) {
+		for (const w of context.getWebhooks()) {
 			if (w.clan === clan && w.channel === channel.id) {
 				await interaction.editReply(createErrorEmbed(interaction.user, "⚠ You are already subscribed to that feed!"));
 				return;
@@ -32,7 +30,7 @@ export default {
 				break;
 			}
 		}
-		if (context.getSettings().webhooks.length >= 10) {
+		if (context.getWebhooks().length >= 10) {
 			await interaction.editReply(createErrorEmbed(interaction.user, "⚠ You can only subscribe to 10 feeds at a time!"));
 			return;
 		}
@@ -43,9 +41,7 @@ export default {
 			webhook = webhook?.url;
 		}
 		if (!webhook) return;
-		context.getSettings().webhooks.push({clan: clan, channel: channel.id, url: webhook});
+		context.addWebhook(clan, channel.id, webhook);
 		await interaction.editReply(createConfirmationEmbed(interaction.user, `✅ Successfully subscribed to the clan win feed for \`${clan}\` in <#${channel.id}>!`));
-		subscribe(clan, webhook);
-		updateSettings();
 	}
 } as PointCommand;

@@ -1,5 +1,4 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, GuildMember, NewsChannel, PermissionFlagsBits, SlashCommandBuilder, TextChannel} from "discord.js";
-import {updateClanTag, updateSettings} from "../BotSettingProvider.js";
 import {client, getCommandId, PointCommand} from "../PointManager.js";
 import {getOrSendMessage} from "../util/ClaimWinChannel.js";
 import {ServerContext} from "../util/ServerContext.js";
@@ -43,7 +42,7 @@ async function showSettingsEmbed(interaction: ChatInputCommandInteraction, conte
 
 	let changes = [], isCritical = false;
 	if (settings.auto_points || settings.win_feed || settings.claim_channel) {
-		if (!settings.tag) {
+		if (!context.getClanTag()) {
 			changes.push(`This server doesn't have a clan tag set! Use </settings settag:${getCommandId("settings")}> to set it!`);
 			isCritical = true;
 		}
@@ -156,7 +155,7 @@ function getSettingsFields(context: ServerContext, page: number): { name: string
 			return [
 				{
 					name: "🏷️ Clan Tag",
-					value: `\`${settings.tag || "None"}\`\nSet this to enable the full feature set.\nEdit: </settings settag:${getCommandId("settings")}>`
+					value: `\`${context.getClanTag() || "None"}\`\nSet this to enable the full feature set.\nEdit: </settings settag:${getCommandId("settings")}>`
 				},
 				{
 					name: "♻ Automatic Point Management",
@@ -198,7 +197,7 @@ function getSettingsFields(context: ServerContext, page: number): { name: string
 				},
 				{
 					name: "📋 Clan Feed",
-					value: `${settings.webhooks.length} feeds\nFeeds allow you to get yours or all clan wins posted in a channel.\nEdit: </subscribefeed:${getCommandId("subscribefeed")}> & </unsubscribefeed:${getCommandId("unsubscribefeed")}>`
+					value: `${context.getWebhooks().length} feeds\nFeeds allow you to get yours or all clan wins posted in a channel.\nEdit: </subscribefeed:${getCommandId("subscribefeed")}> & </unsubscribefeed:${getCommandId("unsubscribefeed")}>`
 				}
 			];
 		case 3:
@@ -279,8 +278,8 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 			await data.editReply("Invalid tag! Must be 7 characters or fewer!");
 			return;
 		}
-		updateClanTag(settings, tag === "" ? null : tag.toUpperCase());
-		await data.editReply(`Set the clan tag to ${settings.tag || "None"}!`);
+		context.setClanTag(tag === "" ? null : tag.toUpperCase());
+		await data.editReply(`Set the clan tag to ${context.getClanTag() || "None"}!`);
 	} else if (["addchannel", "removechannel", "setlogchannel", "setupdatechannel", "setwinfeed", "setclaimchannel"].includes(index)) {
 		let channel = data.options.getChannel("channel", true);
 		if (!(channel instanceof TextChannel || channel instanceof NewsChannel)) {
@@ -381,5 +380,4 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 				break;
 		}
 	}
-	updateSettings();
 }

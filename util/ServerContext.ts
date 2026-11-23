@@ -1,8 +1,9 @@
-import {ColorResolvable, EmbedBuilder, Guild, GuildMember, Interaction, Message, TextChannel, User} from "discord.js";
-import {type MultiplierSetting, ServerSetting, updateSettings} from "../BotSettingProvider.js";
+import {ColorResolvable, EmbedBuilder, Guild, GuildMember, Interaction, Message, Snowflake, TextChannel, User} from "discord.js";
+import {type MultiplierSetting, ServerSetting, updateClanTag} from "../BotSettingProvider.js";
 import {RewardManager} from "./RewardManager.js";
+import {subscribe, unsubscribe} from "./GameDataDistributor.js";
 
-export type LimitedServerSettings = Omit<ServerSetting, "multiplier">;
+export type LimitedServerSettings = Omit<ServerSetting, "multiplier" | "tag" | "webhooks">;
 
 export class ServerContext {
 	readonly guild: Guild;
@@ -13,6 +14,7 @@ export class ServerContext {
 		this.guild = guild;
 		this.settings = settings;
 		this.rewards = new RewardManager(guild.id);
+		this.rewards.loadRewards(settings);
 	}
 
 	// TODO: remove undefined and null from this signature
@@ -31,23 +33,43 @@ export class ServerContext {
 		return this.settings;
 	}
 
+	getClanTag(): string | null {
+		return this.settings.tag;
+	}
+
+	setClanTag(clanTag: string | null) {
+		updateClanTag(this, clanTag);
+		this.settings.tag = clanTag;
+	}
+
 	getActiveMultiplier(): MultiplierSetting | null {
 		if (this.settings.multiplier === null) return null;
 		if (this.settings.multiplier.end !== null && this.settings.multiplier.end < Date.now()) {
 			this.settings.multiplier = null;
-			updateSettings();
 		}
 		return this.settings.multiplier;
 	}
 
 	setMultiplier(multiplier: MultiplierSetting) {
 		this.settings.multiplier = multiplier;
-		updateSettings();
 	}
 
 	clearMultiplier() {
 		this.settings.multiplier = null;
-		updateSettings();
+	}
+
+	getWebhooks(): {clan: string, url: string, channel: Snowflake}[] {
+		return this.settings.webhooks;
+	}
+
+	addWebhook(clan: string, url: string, channel: Snowflake) {
+		subscribe(clan, url);
+		this.settings.webhooks.push({clan, url, channel});
+	}
+
+	removeWebhook(clan: string, url: string) {
+		unsubscribe(clan, url);
+		this.settings.webhooks = this.settings.webhooks.filter(webhook => webhook.clan !== clan || webhook.url !== url);
 	}
 
 	logAction(user: User, action: string, color: ColorResolvable) {

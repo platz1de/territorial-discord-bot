@@ -55,7 +55,7 @@ export async function handleChannelInteraction(interaction: Interaction) {
 		if (interaction.customId !== "claim_channel" && !interaction.customId.startsWith("claim_channel_factor_")) return;
 		const context = getServerContext(interaction.guild);
 		if (!context) return;
-		let clan = context.getSettings().tag;
+		let clan = context.getClanTag();
 		if (!clan) {
 			interaction.reply({
 				embeds: [
