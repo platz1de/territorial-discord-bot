@@ -67,13 +67,18 @@ export async function handleFeedInteraction(interaction: Interaction) {
 	}
 
 	await cache.transaction.apply(interaction.member.id, factorInt);
-	await cache.msg.edit({content: cache.transaction.claimedUserList(cache.original)});
+	await cache.msg.edit({content: formatClaimMessage(cache.transaction, cache.original)});
 	interaction.reply({
 		embeds: [
-			new EmbedBuilder().setAuthor({name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL()}).setDescription(cache.transaction.getPart(interaction.user.id)!.buildDescription(true)).setColor(Colors.Green).setTimestamp().toJSON()
+			new EmbedBuilder().setAuthor({name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL()}).setDescription(cache.transaction.getPart(interaction.user.id)!.toMessageComponent().addressUser(interaction.user.id).toString()).setColor(Colors.Green).setTimestamp().toJSON()
 		],
 		flags: MessageFlags.Ephemeral
 	}).catch(() => {});
+}
+
+function formatClaimMessage(transaction: BulkPointTransaction, original: string) {
+	if (transaction.isEmpty()) return original;
+	return `${original}\n\n**Claimed by:**\n${transaction.toMessageComponent().withShortDescription().withoutRewards().toString()}`
 }
 
 function refresh() {

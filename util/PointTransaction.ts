@@ -1,8 +1,9 @@
-import {Guild, Snowflake, userMention} from "discord.js";
+import {Guild, Snowflake} from "discord.js";
 import {normalizeChanges, RewardAnswer} from "./RewardManager.js";
-import {format, toRewardString} from "./EmbedUtil.js";
+import {toRewardString} from "./EmbedUtil.js";
 import {getServerContext, MultiplierSetting} from "../BotSettingProvider.js";
 import {db} from "../db/DataBaseManager.js";
+import {PointTransactionMessageComponent} from "../message/PointTransactionMessageComponent.js";
 
 export async function createPointTransaction(member: Snowflake, guild: Guild, multiplier: MultiplierSetting | null, points: number, wins: number) {
 	const transaction = new PointTransaction(member, guild, multiplier);
@@ -12,12 +13,12 @@ export async function createPointTransaction(member: Snowflake, guild: Guild, mu
 
 // TODO: this should also fixate the day that daily data is added to
 export class PointTransaction {
-	private readonly member: Snowflake;
+	readonly member: Snowflake;
 	private readonly guild: Guild;
 	private points: number = 0;
 	private wins: number = 0;
 	private rewards: RewardAnswer[] = [];
-	private readonly multiplier: MultiplierSetting | null;
+	private readonly multiplier: MultiplierSetting | null; // TODO: allow arbitrary factors to be used here (including button factors)
 
 	constructor(member: Snowflake, guild: Guild, multiplier: MultiplierSetting | null) {
 		this.member = member;
@@ -61,24 +62,11 @@ export class PointTransaction {
 		this.wins = newWins;
 	}
 
-	longMemberString(personal: boolean) {
-		return `${personal ? "your" : userMention(this.member) + "'s"} balance${toRewardString(this.rewards, personal, false)}`;
+	toMessageComponent() {
+		return new PointTransactionMessageComponent(this.points, this.wins, [{transaction: this, factor: 1}], this.multiplier);
 	}
 
-	shortMemberString() {
-		return userMention(this.member) + toRewardString(this.rewards, false, true);
+	formatRewardString(personal: boolean, short: boolean) {
+		return toRewardString(this.rewards, personal, short);
 	}
-
-	buildDescription(personal: boolean, memberString: string | null = null) {
-		if (this.points === 0 && this.wins === 0) return "";
-
-		memberString ??= this.longMemberString(personal);
-		if (Math.abs(this.wins) === 1) {
-			return `${this.wins === 1 ? "Registered" : "Removed"} win of ${format(Math.ceil(this.points * this.wins))} ${this.multiplier ? `\`x ${this.multiplier.amount} (multiplier)\` ` : ``}points ${this.wins === 1 ? "to" : "from"} ${memberString}`
-		}
-
-		return `Modified ${this.points !== 0 ? "points" : "wins"} of ${userMention(this.member)} by ${format(this.points !== 0 ? this.points : this.wins)}${this.wins !== 0 ? ` and wins by ${this.wins}` : ""}` + toRewardString(this.rewards, personal, false);
-	}
-
-	// TODO: changelog: claim message in claim channel uses personal reward strings
 }

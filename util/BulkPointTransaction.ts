@@ -1,8 +1,9 @@
 import {Guild, Snowflake} from "discord.js";
 import {createPointTransaction, PointTransaction} from "./PointTransaction.js";
 import {MultiplierSetting} from "../BotSettingProvider.js";
+import {PointTransactionMessageComponent} from "../message/PointTransactionMessageComponent.js";
 
-type TransactionPart = {transaction: PointTransaction, factor: number};
+export type TransactionPart = {transaction: PointTransaction, factor: number};
 
 export class BulkPointTransaction {
 	private readonly guild: Guild;
@@ -43,20 +44,15 @@ export class BulkPointTransaction {
 		return this.parts.get(user)?.factor;
 	}
 
+	isEmpty() : boolean {
+		return this.parts.size === 0;
+	}
+
 	getPart(user: Snowflake): PointTransaction | undefined {
 		return this.parts.get(user)?.transaction;
 	}
 
-	// TODO: Move these...
-	claimedUserList(original: string) {
-		if (this.parts.size === 0) return original;
-		return `${original}\n\n**Claimed by:**"\n${Array.from(this.parts, ([user, part]) => part.factor === 1 ? `<@${user}>` : `<@${user}> \`x ${part.factor}\``).join("\n")}`;
-	}
-
-	affectedUserList(user: Snowflake) {
-		if (this.parts.size === 1) {
-			return this.parts.values().next().value!.transaction.longMemberString(this.parts.has(user));
-		}
-		return `\n${Array.from(this.parts.values(), part => part.transaction.shortMemberString()).join("\n")}`;
+	toMessageComponent() {
+		return new PointTransactionMessageComponent(this.points, this.wins, Array.from(this.parts.values()), this.multiplier);
 	}
 }

@@ -32,7 +32,7 @@ export default {
 function buildRemoveWinEmbed(user: User, target: Snowflake, transaction: PointTransaction) {
 	return {
 		embeds: [
-			new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()}).setDescription(transaction.buildDescription(user.id === target)).setTimestamp().setColor(user.id === target ? Colors.Red : Colors.Yellow).toJSON()
+			new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()}).setDescription(transaction.toMessageComponent().addressUser(user.id).toString()).setTimestamp().setColor(user.id === target ? Colors.Red : Colors.Yellow).toJSON()
 		]
 	};
 }

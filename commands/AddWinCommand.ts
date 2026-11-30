@@ -36,7 +36,7 @@ async function showAddWinEmbed(context: ServerContext, user: User, points: numbe
 	const msg = await reply({
 		embeds: [
 			new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()})
-				.setDescription(transaction.getPart(user.id)!.buildDescription(targets.length === 1 && user.id === targets[0], transaction.affectedUserList(user.id)))
+				.setDescription(transaction.toMessageComponent().addressUser(user.id).toString())
 				.setTimestamp().setColor(targets.length === 1 && user.id === targets[0] ? Colors.Green : Colors.Yellow).toJSON()
 		],
 		components: [
