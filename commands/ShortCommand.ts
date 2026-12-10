@@ -1,5 +1,5 @@
 import {ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder} from "discord.js";
-import {client, GenericCommand} from "../PointManager.js";
+import {client} from "../PointManager.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("shortcommands").setDescription("See a command list"),
@@ -26,4 +26,4 @@ All Commands also work by replying to my message (instead of typing the mention)
 			]
 		});
 	},
-} as GenericCommand;
+};

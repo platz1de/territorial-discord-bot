@@ -1,5 +1,4 @@
 import {ChatInputCommandInteraction, SlashCommandBuilder} from "discord.js";
-import {GenericCommand} from "../PointManager.js";
 import {db} from "../db/DataBaseManager.js";
 
 export default {
@@ -32,4 +31,4 @@ export default {
 				await interaction.editReply("❌ I couldn't DM you! Make sure you have DMs enabled!");
 			});
 	}
-} as GenericCommand;
+};

@@ -1,17 +1,15 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder, Snowflake} from "discord.js";
-import {createErrorEmbed} from "../util/EmbedUtil.js";
-import {updateSettings} from "../BotSettingProvider.js";
+import {requireServerContext, updateSettings} from "../BotSettingProvider.js";
 import {unsubscribe} from "../util/GameDataDistributor.js";
-import {PointCommand} from "../PointManager.js";
-import {ServerContext} from "../util/ServerContext.js";
+import {CommandError} from "../message/CommandError.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("unsubscribefeed").setDescription("UnSubscribe from a clan win feed")
 		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-	execute: async (interaction: ChatInputCommandInteraction, context: ServerContext) => {
+	execute: async (interaction: ChatInputCommandInteraction) => {
+		const context = requireServerContext(interaction);
 		if (context.getSettings().webhooks.length === 0) {
-			await interaction.editReply(createErrorEmbed(interaction.user, "⚠ You are not subscribed to any feeds!"));
-			return;
+			throw new CommandError("⚠ You are not subscribed to any feeds!");
 		}
 		let rows = [];
 		for (let i = 0; i < context.getSettings().webhooks.length; i += 5) {
@@ -53,4 +51,4 @@ export default {
 			}
 		});
 	}
-} as PointCommand;
+};

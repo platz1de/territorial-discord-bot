@@ -1,5 +1,5 @@
 import {ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder} from "discord.js";
-import {client, GenericCommand, getCommandId} from "../PointManager.js";
+import {client, getCommandId} from "../PointManager.js";
 import {format, formatTime} from "../util/EmbedUtil.js";
 import {db} from "../db/DataBaseManager.js";
 
@@ -25,4 +25,4 @@ export default {
 			]
 		}).catch(console.error);
 	}
-} as GenericCommand;
+};

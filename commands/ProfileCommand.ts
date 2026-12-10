@@ -1,19 +1,20 @@
 import {ActionRowBuilder, AttachmentBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, Message, SlashCommandBuilder, Snowflake, User} from "discord.js";
-import {client, PointCommand} from "../PointManager.js";
+import {client} from "../PointManager.js";
 import {format} from "../util/EmbedUtil.js";
 import {renderDualChart} from "../util/GraphRenderer.js";
 import {buildMessageReplyContext} from "../util/InteractionContext.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {db} from "../db/DataBaseManager.js";
+import {requireServerContext} from "../BotSettingProvider.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("profile").setDescription("See a member's profile")
 		.addUserOption(option => option.setName("member").setDescription("The member to view")),
-	execute: async (interaction: ChatInputCommandInteraction, context: ServerContext) => {
+	execute: async (interaction: ChatInputCommandInteraction) => {
 		const user: User = interaction.options.getUser("member") || interaction.user;
-		await showProfileEmbed(context, interaction.user, user.id, 0, interaction.editReply);
+		await showProfileEmbed(requireServerContext(interaction), interaction.user, user.id, 0, interaction.editReply);
 	}
-} as PointCommand;
+};
 
 export async function showProfileEmbed(context: ServerContext, user: User, target: Snowflake, page: number, reply: (content: BaseMessageOptions) => Promise<Message>) {
 	const embed = new EmbedBuilder();

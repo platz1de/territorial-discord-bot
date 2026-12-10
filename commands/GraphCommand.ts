@@ -1,8 +1,8 @@
 import {AttachmentBuilder, ChatInputCommandInteraction, SlashCommandBuilder} from "discord.js";
-import {config, GenericCommand} from "../PointManager.js";
-import {createErrorEmbed} from "../util/EmbedUtil.js";
+import {config} from "../PointManager.js";
 import {renderClanChart} from "../util/GraphRenderer.js";
 import {parse} from "date-fns";
+import {CommandError} from "../message/CommandError.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("graph").setDescription("Request a clan graph")
@@ -85,17 +85,16 @@ export default {
 				const end = interaction.options.getString("end", true);
 				const startHour = interaction.options.getString("start-hour");
 				const endHour = interaction.options.getString("end-hour");
+				// TODO: why does this use a different date format than other commands?
 				const startDate = parse(start, "dd-MM-yyyy", new Date());
 				const endDate = parse(end, "dd-MM-yyyy", new Date());
 				if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-					await interaction.editReply(createErrorEmbed(interaction.user, "⚠ Invalid date format! Please use `DD-MM-YYYY`"));
-					return;
+					throw new CommandError("⚠ Invalid date format! Please use `DD-MM-YYYY`");
 				}
 				if (startHour) {
 					const startHourParts = startHour.split(":");
 					if (startHourParts.length !== 2 || isNaN(parseInt(startHourParts[0])) || isNaN(parseInt(startHourParts[1]))) {
-						await interaction.editReply(createErrorEmbed(interaction.user, "⚠ Invalid start hour format! Please use `HH:MM`"));
-						return;
+						throw new CommandError("⚠ Invalid start hour format! Please use `HH:MM`");
 					}
 					startDate.setHours(parseInt(startHourParts[0]), parseInt(startHourParts[1]));
 				} else {
@@ -104,16 +103,14 @@ export default {
 				if (endHour) {
 					const endHourParts = endHour.split(":");
 					if (endHourParts.length !== 2 || isNaN(parseInt(endHourParts[0])) || isNaN(parseInt(endHourParts[1]))) {
-						await interaction.editReply(createErrorEmbed(interaction.user, "⚠ Invalid end hour format! Please use `HH:MM`"));
-						return;
+						throw new CommandError("⚠ Invalid end hour format! Please use `HH:MM`");
 					}
 					endDate.setHours(parseInt(endHourParts[0]), parseInt(endHourParts[1]));
 				} else {
 					endDate.setHours(23, 59, 59, 999);
 				}
 				if (startDate.getTime() > endDate.getTime()) {
-					await interaction.editReply(createErrorEmbed(interaction.user, "⚠ The start date must be before the end date!"));
-					return;
+					throw new CommandError("⚠ The start date must be before the end date!");
 				}
 				timeRequestString = "&start=" + Math.floor(startDate.getTime() / 1000) + "&end=" + Math.floor(endDate.getTime() / 1000);
 				break;
@@ -128,5 +125,5 @@ export default {
 			console.error(e);
 		}
 	}
-} as GenericCommand;
+};
 

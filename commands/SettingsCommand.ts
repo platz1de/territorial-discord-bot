@@ -1,6 +1,6 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, GuildMember, NewsChannel, PermissionFlagsBits, SlashCommandBuilder, TextChannel} from "discord.js";
-import {updateClanTag, updateSettings} from "../BotSettingProvider.js";
-import {client, getCommandId, PointCommand} from "../PointManager.js";
+import {requireServerContext, updateClanTag, updateSettings} from "../BotSettingProvider.js";
+import {client, getCommandId} from "../PointManager.js";
 import {getOrSendMessage} from "../util/ClaimWinChannel.js";
 import {ServerContext} from "../util/ServerContext.js";
 
@@ -26,7 +26,8 @@ export default {
 		.addSubcommand(sub => sub.setName("settag").setDescription("Set the clan tag").addStringOption(option => option.setName("tag").setDescription("The tag to set").setRequired(true)))
 		.addSubcommand(sub => sub.setName("show").setDescription("Show the current settings"))
 		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-	execute: async (interaction: ChatInputCommandInteraction, context: ServerContext) => {
+	execute: async (interaction: ChatInputCommandInteraction) => {
+		const context = requireServerContext(interaction);
 		const sub = interaction.options.getSubcommand();
 		if (sub === "show") {
 			await showSettingsEmbed(interaction, context, 0);
@@ -34,7 +35,7 @@ export default {
 		}
 		await handleSetting(interaction, context, sub);
 	}
-} as PointCommand;
+};
 
 async function showSettingsEmbed(interaction: ChatInputCommandInteraction, context: ServerContext, page: number) {
 	const settings = context.getSettings();

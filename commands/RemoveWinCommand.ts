@@ -1,25 +1,21 @@
 import {ChatInputCommandInteraction, Colors, EmbedBuilder, Message, SlashCommandBuilder, Snowflake, User} from "discord.js";
-import {PointCommand} from "../PointManager.js";
-import {createErrorEmbed} from "../util/EmbedUtil.js";
 import {createPointTransaction, PointTransaction} from "../util/PointTransaction.js";
 import {ServerContext} from "../util/ServerContext.js";
+import {requireServerContext} from "../BotSettingProvider.js";
+import {CommandError} from "../message/CommandError.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("removewin").setDescription("Remove win from a member")
 		.addIntegerOption(option => option.setName("points").setDescription("The amount of points to remove").setRequired(true))
 		.addUserOption(option => option.setName("member").setDescription("The member to remove from")),
-	execute: async (interaction: ChatInputCommandInteraction, context: ServerContext) => {
+	execute: async (interaction: ChatInputCommandInteraction) => {
+		const context = requireServerContext(interaction);
 		const user: User = interaction.options.getUser("member") || interaction.user;
 		const points: number = interaction.options.getInteger("points", true);
 		if (user.id !== interaction.user.id && !context.hasModAccess(interaction)) {
-			await interaction.editReply(createErrorEmbed(interaction.user, "❌ You can't remove points from other members!"));
-			return;
+			throw new CommandError("❌ You can't remove points from other members!");
 		}
-		const err = await checkPointInput(points, interaction.user);
-		if (err) {
-			await interaction.editReply(err);
-			return;
-		}
+		validatePointInput(points);
 		const multiplier = context.getActiveMultiplier();
 		const transaction = await createPointTransaction(user.id, context.guild, multiplier, -points, -1);
 		if (user.id !== interaction.user.id) {
@@ -27,7 +23,7 @@ export default {
 		}
 		await interaction.editReply(buildRemoveWinEmbed(interaction.user, user.id, transaction));
 	}
-} as PointCommand;
+};
 
 function buildRemoveWinEmbed(user: User, target: Snowflake, transaction: PointTransaction) {
 	return {
@@ -37,14 +33,13 @@ function buildRemoveWinEmbed(user: User, target: Snowflake, transaction: PointTr
 	};
 }
 
-async function checkPointInput(points: number, user: User) {
+function validatePointInput(points: number) {
 	if (points <= 0 || isNaN(points)) {
-		return createErrorEmbed(user, "⚠ You need to specify a positive amount of points!");
+		throw new CommandError("⚠ You need to specify a positive amount of points!");
 	}
 	if (points > 1024) { //2 * 512
-		return createErrorEmbed(user, "⚠ Please only add as many points as you have gained!");
+		throw new CommandError("⚠ Please only remove as many points as you have gained!");
 	}
-	return false;
 }
 
 export async function tryRemoveEntryMessage(context: ServerContext, message: Message, content: string): Promise<boolean> {
@@ -63,8 +58,7 @@ export async function tryRemoveEntryMessage(context: ServerContext, message: Mes
 		args.shift();
 	}
 	if (target !== message.author.id && !context.hasModAccess(message)) {
-		await message.reply(createErrorEmbed(message.author, "❌ You can't remove points from other members!"));
-		return true;
+		throw new CommandError("❌ You can't remove points from other members!");
 	}
 	const pointData = args.join(" ").replaceAll("*", "x").replaceAll("×", "x").split("x").map(s => s.trim());
 	let points = parseInt(pointData[0]);
@@ -78,11 +72,7 @@ export async function tryRemoveEntryMessage(context: ServerContext, message: Mes
 		return false; //Not the right command probably
 	}
 	points = -points;
-	const err = await checkPointInput(points, message.author);
-	if (err) {
-		await message.reply(err);
-		return true;
-	}
+	validatePointInput(points);
 	const multiplier = context.getActiveMultiplier();
 	const transaction = await createPointTransaction(target, context.guild, multiplier, -points, -1);
 	if (target !== message.author.id) {

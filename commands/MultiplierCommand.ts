@@ -1,7 +1,8 @@
 import {ChatInputCommandInteraction, Colors, EmbedBuilder, Message, PermissionFlagsBits, SlashCommandBuilder, User} from "discord.js";
-import {PointCommand} from "../PointManager.js";
-import {createConfirmationEmbed, createErrorEmbed} from "../util/EmbedUtil.js";
+import {createConfirmationEmbed} from "../util/EmbedUtil.js";
 import {ServerContext} from "../util/ServerContext.js";
+import {requireServerContext} from "../BotSettingProvider.js";
+import {CommandError} from "../message/CommandError.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("multiplier").setDescription("Modify the current multiplier")
@@ -16,28 +17,26 @@ export default {
 		)
 		.addSubcommand(sub => sub.setName("info").setDescription("Show the current multiplier"))
 		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-	execute: async (interaction: ChatInputCommandInteraction, context: ServerContext) => {
+	execute: async (interaction: ChatInputCommandInteraction) => {
+		const context = requireServerContext(interaction);
 		const subcommand = interaction.options.getSubcommand();
 		switch (subcommand) {
 			case "set":
 				if (context.getActiveMultiplier() !== null) {
-					await interaction.editReply(createErrorEmbed(interaction.user, "A multiplier is already set, clear that one first!"));
-					return;
+					throw new CommandError("A multiplier is already set, clear that one first!");
 				}
 				let multiplier = interaction.options.getNumber("multiplier", true);
 				let description = interaction.options.getString("description", true);
 				let end = interaction.options.getString("end");
 				if (isNaN(multiplier) || multiplier < 0 || multiplier > 100) {
-					await interaction.editReply(createErrorEmbed(interaction.user, "Multiplier must be at least 0 and at most 100"));
-					return;
+					throw new CommandError("Multiplier must be at least 0 and at most 100");
 				}
 				multiplier = Math.round(multiplier * 100) / 100;
 				let processedEnd: number | null = null;
 				if (end) {
 					const date = new Date(end + " UTC");
 					if (isNaN(date.getTime())) {
-						await interaction.editReply(createErrorEmbed(interaction.user, "Invalid date"));
-						return;
+						throw new CommandError("Invalid date, please try using `YYYY-MM-DD`");
 					}
 					processedEnd = date.getTime();
 				}
@@ -53,14 +52,12 @@ export default {
 			case "setend":
 				const currentMultiplier = context.getActiveMultiplier();
 				if (!currentMultiplier) {
-					await interaction.editReply(createErrorEmbed(interaction.user, `No multiplier set`));
-					return;
+					throw new CommandError("No multiplier set");
 				}
 				const endString = interaction.options.getString("date", true);
 				const date = new Date(endString + " UTC");
 				if (isNaN(date.getTime())) {
-					await interaction.editReply(createErrorEmbed(interaction.user, `Invalid date`));
-					return;
+					throw new CommandError("Invalid date");
 				}
 				currentMultiplier.end = date.getTime();
 				context.setMultiplier(currentMultiplier);
@@ -71,7 +68,7 @@ export default {
 				await interaction.editReply(buildMultiplierInformation(context, interaction.user));
 		}
 	}
-} as PointCommand;
+};
 
 function buildMultiplierInformation(context: ServerContext, user: User) {
 	const multiplier = context.getActiveMultiplier();

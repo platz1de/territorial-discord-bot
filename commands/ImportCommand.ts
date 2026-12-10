@@ -1,16 +1,17 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, Message, PermissionFlagsBits, SlashCommandBuilder, User} from "discord.js";
 import {createErrorEmbed} from "../util/EmbedUtil.js";
-import {config, getCommandId, PointCommand} from "../PointManager.js";
-import {updateSettings} from "../BotSettingProvider.js";
+import {config, getCommandId} from "../PointManager.js";
+import {requireServerContext, updateSettings} from "../BotSettingProvider.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {createPointTransaction} from "../util/PointTransaction.js";
+import {CommandError} from "../message/CommandError.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("import").setDescription("Import points from third-party bots").setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-	execute: async (interaction: ChatInputCommandInteraction, context: ServerContext) => {
+	execute: async (interaction: ChatInputCommandInteraction) => {
+		const context = requireServerContext(interaction);
 		if ((context.getSettings().status & 0x01) === 1) {
-			await interaction.editReply(createErrorEmbed(interaction.user, `❌ This server already has points imported! If this process didn't work, please contact the bot support (see \`</about:${getCommandId("about")}>\`)`));
-			return;
+			throw new CommandError(`❌ This server already has points imported! If this process didn't work, please contact the bot support (see \`</about:${getCommandId("about")}>\`)`);
 		}
 		const msg = await interaction.editReply({
 			embeds: [
@@ -56,7 +57,7 @@ export default {
 			}
 		});
 	}
-} as PointCommand;
+};
 
 function importUnbelievaBoat(context: ServerContext, user: User, msg: Message, page: number = 1) {
 	fetch("https://unbelievaboat.com/api/v1/guilds/" + context.guild.id + "/users/?sort=total&page=" + page, {

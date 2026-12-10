@@ -1,16 +1,12 @@
 import {Colors, EmbedBuilder, User} from "discord.js";
 import {RewardAnswer} from "./RewardManager.js";
 
-function createErrorEmbed(user: User, message: string) {
+export function createErrorEmbed(user: User, message: string) {
 	return {embeds: [new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()}).setDescription(message).setTimestamp().setColor(Colors.Red).toJSON()]};
 }
 
-function createConfirmationEmbed(user: User, message: string) {
+export function createConfirmationEmbed(user: User, message: string) {
 	return {embeds: [new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()}).setDescription(message).setTimestamp().setColor(Colors.Green).toJSON()]};
-}
-
-export function sendUninitializedError(user: User) {
-	return createErrorEmbed(user, "This server has not been initialized yet! Please use `/setup` to initialize some basic settings.");
 }
 
 export function toRewardString(rewards: RewardAnswer[], personal: boolean, short: boolean) {
@@ -19,12 +15,12 @@ export function toRewardString(rewards: RewardAnswer[], personal: boolean, short
 	return (short ? "\n" : "\n\n") + (personal ? "You gained" : rewards[0].type) + (rewards.length === 1 ? " " : ":\n") + rewards.map(r => `<@&${r.role_id}> for reaching ${r.role_amount} ${r.role_type}`).join("\n") + (personal ? "\nKeep up the good work! 💪" : "");
 }
 
-function format(points: number) {
+export function format(points: number) {
 	if (isNaN(points) || points === null) return "0";
 	return points.toString().replace(/(.)(?=(\d{3})+$)/g, "$1.");
 }
 
-function formatTime(time: number) {
+export function formatTime(time: number) {
 	let res = "";
 	const days = Math.floor(time / 86400);
 	if (days > 0) res += `${days}d `;
@@ -36,5 +32,3 @@ function formatTime(time: number) {
 	if (seconds > 0) res += `${seconds}s`;
 	return res.trim();
 }
-
-export {createErrorEmbed, format, formatTime, createConfirmationEmbed};

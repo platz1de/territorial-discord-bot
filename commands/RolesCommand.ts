@@ -1,11 +1,11 @@
 import {ChatInputCommandInteraction, Colors, EmbedBuilder, SlashCommandBuilder} from "discord.js";
-import {PointCommand} from "../PointManager.js";
 import {Reward} from "../util/RewardManager.js";
-import {ServerContext} from "../util/ServerContext.js";
+import {requireServerContext} from "../BotSettingProvider.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("roles").setDescription("See a list off all available role rewards"),
-	execute: async (interaction: ChatInputCommandInteraction, context: ServerContext) => {
+	execute: async (interaction: ChatInputCommandInteraction) => {
+		const context = requireServerContext(interaction);
 		const roles: Reward[] = context.rewards.getRewardList();
 		await interaction.editReply({
 			embeds: [
@@ -15,4 +15,4 @@ export default {
 			]
 		});
 	}
-} as PointCommand;
+};

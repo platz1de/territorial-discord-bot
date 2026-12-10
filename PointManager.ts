@@ -1,34 +1,24 @@
-import {Client, Collection, ContextMenuCommandBuilder, Events, GatewayIntentBits, GuildMember, REST, Routes, SlashCommandBuilder, ApplicationCommandType, MessageFlags, ChatInputCommandInteraction, Message} from "discord.js";
+import {ApplicationCommandType, ChatInputCommandInteraction, Client, Collection, ContextMenuCommandBuilder, Events, GatewayIntentBits, GuildMember, Message, MessageFlags, REST, Routes, SlashCommandBuilder} from "discord.js";
 import * as rewards from "./util/RewardManager.js";
-import {sendUninitializedError} from "./util/EmbedUtil.js";
 import {handleDialog, hasDialog} from "./util/SetupDialogUtil.js";
 import {getServerContext, removeServerSetting} from "./BotSettingProvider.js";
 import {handleMessage} from "./util/EntryMessageHandler.js";
 import {handleFeedInteraction} from "./util/ClaimWinFeed.js";
 import {handleChannelInteraction} from "./util/ClaimWinChannel.js";
 import {showProfileEmbed} from "./commands/ProfileCommand.js";
-import rawSettings from "./config.json" with { type: "json" };
+import rawSettings from "./config.json" with {type: "json"};
 import {db} from "./db/DataBaseManager.js";
-import {ServerContext} from "./util/ServerContext.js";
+import "./util/APIServer.js";
+import "./util/WebSocketServer.js";
+import {safeMessageInteraction, safeUserInteraction} from "./message/CommandError.js";
 
 export interface config { token: string, unbelieva_app_id: string, unbelieva_bot_token: string, endpoint_self: string, btt_api_url: string, wss_secret: string, bot_owner: string};
 export const config: config = rawSettings as config;
 export const client = new Client({intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages]});
 
 export interface Command {
-	requiresUser: boolean,
 	slashData: SlashCommandBuilder | { name: string, toJSON(): any }
-	execute: (context: ChatInputCommandInteraction) => Promise<void>,
-}
-
-export interface GenericCommand extends Command {
-	requiresUser: false
-}
-
-// @ts-ignore
-export interface PointCommand extends Command {
-	requiresUser: true,
-	execute: (interaction: ChatInputCommandInteraction, context: ServerContext) => Promise<void>
+	execute: (context: ChatInputCommandInteraction) => Promise<void>
 }
 
 const commandRegistry = new Collection<string, Command>();
@@ -80,53 +70,25 @@ client.on(Events.InteractionCreate, async interaction => {
 	handleFeedInteraction(interaction).catch(console.error);
 	handleChannelInteraction(interaction).catch(console.error);
 	if (!interaction.isChatInputCommand() || !(interaction.member instanceof GuildMember)) return;
-	try {
-		const context = getServerContext(interaction.guild);
-		const command = commandRegistry.get(interaction.commandName);
 
-		if (!command) {
-			console.error(`Command ${interaction.commandName} not found`);
-			return;
-		}
-
-		// TODO: this check makes no sense, no command has requiresUser set; replace this with a better system
-		if (command.requiresUser && !context) {
-			interaction.reply(sendUninitializedError(interaction.user));
-			return;
-		}
-
-		try {
-			await interaction.deferReply();
-			await command.execute(interaction);
-		} catch (error) {
-			console.error(error);
-			await interaction.editReply({content: "An internal error occurred!"});
-		}
-	} catch (e) {
-		console.error(e);
+	const command = commandRegistry.get(interaction.commandName);
+	if (!command) {
+		console.error(`Command ${interaction.commandName} not found`);
+		return;
 	}
+	await safeUserInteraction(interaction, command.execute);
 });
 
 client.on(Events.MessageCreate, async message => {
 	if (message.author.bot || !message.guild) return;
 	if (message.content === "") return; //Ignore empty messages (missing indent)
-	try {
-		let context = getServerContext(message.guild);
-		if (!context) {
-			if (hasDialog(message)) handleDialog(message as Message<true>);
-			else await message.reply(sendUninitializedError(message.author));
-			return;
-		}
 
-		try {
-			await handleMessage(message)
-		} catch (error) {
-			console.error(error);
-			await message.reply("An internal error occurred!");
-		}
-	} catch (e) {
-		console.error(e);
+	if (hasDialog(message)) {
+		handleDialog(message as Message<true>);
+		return;
 	}
+
+	await safeMessageInteraction(message, handleMessage);
 });
 
 client.on(Events.GuildDelete, async guild => {
@@ -170,8 +132,5 @@ export function getCommandId(name: string): string {
 }
 
 client.login(config.token).then(() => console.log("Authenticated to Discord API!"));
-
-import "./util/APIServer.js";
-import "./util/WebSocketServer.js";
 
 export {rewards};

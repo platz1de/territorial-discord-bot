@@ -1,22 +1,22 @@
 import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, Message, SlashCommandBuilder, User} from "discord.js";
-import {PointCommand} from "../PointManager.js";
 import {format} from "../util/EmbedUtil.js";
 import {buildMessageReplyContext} from "../util/InteractionContext.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {db} from "../db/DataBaseManager.js";
+import {requireServerContext} from "../BotSettingProvider.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("leaderboard").setDescription("Show the leaderboard")
 		.addIntegerOption(option => option.setName("page").setDescription("The page to view"))
 		.addIntegerOption(option => option.setName("type").setDescription("Type of leaderboard").addChoices({name: "Points", value: 0}, {name: "Wins", value: 1}))
 		.addIntegerOption(option => option.setName("duration").setDescription("The duration to view")),
-	execute: async (interaction: ChatInputCommandInteraction, context: ServerContext) => {
+	execute: async (interaction: ChatInputCommandInteraction) => {
 		let page: number = interaction.options.getInteger("page") || 1;
 		const type: number = interaction.options.getInteger("type") || 0;
 		const duration: number = interaction.options.getInteger("duration") === null ? -1 : Math.max(0, Math.min(interaction.options.getInteger("duration") || 7, 30));
-		await buildLeaderboardPage(context, interaction.user, page, type === 1, duration, interaction.editReply);
+		await buildLeaderboardPage(requireServerContext(interaction), interaction.user, page, type === 1, duration, interaction.editReply);
 	}
-} as PointCommand;
+};
 
 async function buildLeaderboardPage(context: ServerContext, user: User, page: number, wins: boolean, duration: number, reply: (content: BaseMessageOptions) => Promise<Message>) {
 	if (isNaN(duration)) duration = 7;

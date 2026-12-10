@@ -1,18 +1,18 @@
 import {ChatInputCommandInteraction, PermissionFlagsBits, SlashCommandBuilder} from "discord.js";
-import {PointCommand} from "../PointManager.js";
 import {Reward} from "../util/RewardManager.js";
-import {ServerContext} from "../util/ServerContext.js";
+import {requireServerContext} from "../BotSettingProvider.js";
+import {CommandError} from "../message/CommandError.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("rolerefresh").setDescription("Refresh the role rewards")
 		.addUserOption(option => option.setName("member").setDescription("The member to refresh roles from").setRequired(true))
 		.setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles),
-	execute: async (interaction: ChatInputCommandInteraction, context: ServerContext) => {
+	execute: async (interaction: ChatInputCommandInteraction) => {
+		const context = requireServerContext(interaction);
 		const user = interaction.options.getUser("member", true);
 		const member = await context.guild.members.fetch(user.id).catch(() => null);
 		if (!member) {
-			await interaction.editReply("Invalid member");
-			return;
+			throw new CommandError("❌ Failed to find the requested member!");
 		}
 		const eligible: Reward[] = await context.rewards.calculateEligibleRoles(user.id);
 		if (context.getSettings().roles === "highest") {
@@ -32,4 +32,4 @@ export default {
 		}
 		await interaction.editReply("Roles refreshed");
 	}
-} as PointCommand;
+};

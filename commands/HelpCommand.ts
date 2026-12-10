@@ -1,5 +1,5 @@
 import {ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder} from "discord.js";
-import {client, GenericCommand, getCommandId} from "../PointManager.js";
+import {client, getCommandId} from "../PointManager.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("help").setDescription("See a command list"),
@@ -37,4 +37,4 @@ export default {
 			]
 		});
 	},
-} as GenericCommand;
+};

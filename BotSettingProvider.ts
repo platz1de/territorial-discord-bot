@@ -1,5 +1,5 @@
 import * as fs from "fs";
-import {Guild, Snowflake} from "discord.js";
+import {Guild, Interaction, Snowflake} from "discord.js";
 import {client} from "./PointManager.js";
 import {subscribe} from "./util/GameDataDistributor.js";
 import {LimitedServerSettings, ServerContext} from "./util/ServerContext.js";
@@ -34,6 +34,7 @@ const rawServers: Map<Snowflake, ServerSetting> = new Map()
 const servers: Map<Snowflake, ServerContext> = new Map();
 
 import rawSettings from "./settings.json" with {type: "json"};
+import {CommandError} from "./message/CommandError.js";
 rawSettings.forEach((raw: Partial<ServerSetting>) => {
 	if (!raw.guild_id) throw new Error("Found guild settings without a guild_id");
 	rawServers.set(raw.guild_id, {...getDefaults(raw.guild_id), ...raw});
@@ -106,6 +107,14 @@ export function getServerContext(guild: Guild | null): ServerContext | null {
 	if (!guild) return null;
 	tryInitialize(guild);
 	return servers.get(guild.id) || null;
+}
+
+export function requireServerContext(interaction: Interaction): ServerContext {
+	const context = getServerContext(interaction.guild);
+	if (!context) {
+		throw new CommandError("This server has not been initialized yet! Please use `/setup` to initialize some basic settings.")
+	}
+	return context;
 }
 
 export function setServerSetting(setting: ServerSetting) {
