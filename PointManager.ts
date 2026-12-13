@@ -12,7 +12,7 @@ import "./util/APIServer.js";
 import "./util/WebSocketServer.js";
 import {safeMessageInteraction, safeUserInteraction} from "./message/CommandError.js";
 
-export interface config { token: string, unbelieva_app_id: string, unbelieva_bot_token: string, endpoint_self: string, btt_api_url: string, wss_secret: string, bot_owner: string};
+export interface config { token: string, endpoint_self: string, btt_api_url: string, wss_secret: string, bot_owner: string};
 export const config: config = rawSettings as config;
 export const client = new Client({intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages]});
 
@@ -37,7 +37,6 @@ client.once(Events.ClientReady, async () => {
 	await registerCommand("HelpCommand");
 	await registerCommand("MultiplierCommand");
 	await registerCommand("RoleRefreshCommand");
-	await registerCommand("ImportCommand");
 	await registerCommand("RemoveDataCommand");
 	await registerCommand("SetupCommand");
 	await registerCommand("ShortCommand");
