@@ -96,7 +96,7 @@ export async function handleChannelInteraction(interaction: Interaction) {
 		await transaction.apply(interaction.user.id, data.factor.factor);
 		interaction.reply({
 			embeds: [
-				new EmbedBuilder().setAuthor({name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL()}).setDescription(transaction.getPart(interaction.user.id)!.toMessageComponent().addressUser(interaction.user.id).toString()).setColor(Colors.Green).setTimestamp().toJSON()
+				transaction.getPart(interaction.user.id)!.toMessageComponent().buildEmbed(interaction.user, Colors.Green)
 			],
 			flags: MessageFlags.Ephemeral
 		}).catch(() => {});
@@ -105,7 +105,7 @@ export async function handleChannelInteraction(interaction: Interaction) {
 		if (channel && channel instanceof TextChannel) {
 			channel.send({
 				embeds: [
-					new EmbedBuilder().setAuthor({name: interaction.user.tag + " via Claim", iconURL: interaction.user.displayAvatarURL()}).setDescription(transaction.getPart(interaction.user.id)!.toMessageComponent().toString()).setTimestamp().setColor(Colors.Green).setFooter({text: "Action was taken after button press"}).toJSON()
+					transaction.getPart(interaction.user.id)!.toMessageComponent().buildEmbed(interaction.user, Colors.Green, false, false).setColor(Colors.Green).setFooter({text: "Action was taken after button press"})
 				]
 			}).catch(() => {});
 		}

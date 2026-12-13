@@ -1,4 +1,4 @@
-import {ChatInputCommandInteraction, Colors, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder, User} from "discord.js";
+import {ChatInputCommandInteraction, Colors, PermissionFlagsBits, SlashCommandBuilder, User} from "discord.js";
 import {createPointTransaction} from "../util/PointTransaction.js";
 import {requireServerContext} from "../BotSettingProvider.js";
 import {CommandError} from "../message/CommandError.js";
@@ -25,6 +25,6 @@ export default {
 		}
 		const transaction = await createPointTransaction(user.id, context.guild, null, type === 0 ? points : 0, type === 0 ? 0 : points);
 		context.logAction(interaction.user, `Modified ${type === 0 ? "points" : "wins"} from ${user} by ${points}`, Colors.Yellow);
-		await interaction.editReply({embeds: [new EmbedBuilder().setAuthor({name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL()}).setDescription(transaction.toMessageComponent().toString()).setTimestamp().setColor(Colors.Yellow).toJSON()]});
+		await interaction.editReply({embeds: [transaction.toMessageComponent().buildEmbed(interaction.user, Colors.Yellow, false)]});
 	}
 };

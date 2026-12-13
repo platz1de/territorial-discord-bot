@@ -65,7 +65,7 @@ export async function handleFeedInteraction(interaction: Interaction) {
 	await interaction.message.edit({content: formatClaimMessage(data.transaction, data.original)});
 	interaction.reply({
 		embeds: [
-			new EmbedBuilder().setAuthor({name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL()}).setDescription(data.transaction.getPart(interaction.user.id)!.toMessageComponent().addressUser(interaction.user.id).toString()).setColor(Colors.Green).setTimestamp().toJSON()
+			data.transaction.getPart(interaction.user.id)!.toMessageComponent().buildEmbed(interaction.user, Colors.Green).setColor(Colors.Green)
 		],
 		flags: MessageFlags.Ephemeral
 	}).catch(() => {});

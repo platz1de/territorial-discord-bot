@@ -1,4 +1,4 @@
-import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, GuildMember, Message, MessageFlags, ModalBuilder, SlashCommandBuilder, Snowflake, TextInputBuilder, TextInputStyle, User} from "discord.js";
+import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, GuildMember, Message, MessageFlags, ModalBuilder, SlashCommandBuilder, Snowflake, TextInputBuilder, TextInputStyle, User} from "discord.js";
 import {requireServerContext} from "../BotSettingProvider.js";
 import {BulkPointTransaction} from "../util/BulkPointTransaction.js";
 import {buildMessageReplyContext} from "../util/InteractionContext.js";
@@ -29,9 +29,7 @@ export default {
 async function showAddWinEmbed(context: ServerContext, user: User, points: number, targets: Snowflake[], transaction: BulkPointTransaction, reply: (content: BaseMessageOptions) => Promise<Message>) {
 	const msg = await reply({
 		embeds: [
-			new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()})
-				.setDescription(transaction.toMessageComponent().addressUser(user.id).toString())
-				.setTimestamp().setColor(targets.length === 1 && user.id === targets[0] ? Colors.Green : Colors.Yellow).toJSON()
+			transaction.toMessageComponent().buildEmbed(user, Colors.Green)
 		],
 		components: [
 			new ActionRowBuilder<ButtonBuilder>().addComponents(

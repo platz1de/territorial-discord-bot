@@ -1,4 +1,4 @@
-import {Snowflake} from "discord.js";
+import {Snowflake, User} from "discord.js";
 
 export abstract class MessageComponent {
 	private readonly target: Snowflake | null;
@@ -8,8 +8,8 @@ export abstract class MessageComponent {
 		this.target = target;
 	}
 
-	addressUser(user: Snowflake): this {
-		this.personal = this.target === user;
+	addressUser(user: User): this {
+		this.personal = this.target === user.id;
 		return this;
 	}
 

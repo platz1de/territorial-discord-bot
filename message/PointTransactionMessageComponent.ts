@@ -1,7 +1,7 @@
 import {MessageComponent} from "./MessageComponent.js";
 import {TransactionPart} from "../util/BulkPointTransaction.js";
 import {format} from "../util/EmbedUtil.js";
-import {userMention} from "discord.js";
+import {ColorResolvable, Colors, EmbedBuilder, User, userMention} from "discord.js";
 import {MultiplierSetting} from "../BotSettingProvider.js";
 
 export class PointTransactionMessageComponent extends MessageComponent {
@@ -56,5 +56,11 @@ export class PointTransactionMessageComponent extends MessageComponent {
 
 	private userList() {
 		return this.parts.map(part => userMention(part.transaction.member) + (part.factor === 1 ? "" : ` \`x ${part.factor}\``) + (this.includeRewards ? part.transaction.formatRewardString(this.isPersonal(), true) : "")).join("\n");
+	}
+
+	buildEmbed(author: User, color: ColorResolvable, addressUser: boolean = true, dynamicColor: boolean = true) {
+		if (addressUser) this.addressUser(author);
+		if (!this.isPersonal() && dynamicColor) color = Colors.Yellow;
+		return new EmbedBuilder().setAuthor({name: author.tag, iconURL: author.displayAvatarURL()}).setDescription(this.toString()).setTimestamp().setColor(color);
 	}
 }

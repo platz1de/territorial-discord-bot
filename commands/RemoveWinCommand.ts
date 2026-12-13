@@ -1,4 +1,4 @@
-import {ChatInputCommandInteraction, Colors, EmbedBuilder, Message, SlashCommandBuilder, Snowflake, User} from "discord.js";
+import {ChatInputCommandInteraction, Colors, Message, SlashCommandBuilder, Snowflake, User} from "discord.js";
 import {createPointTransaction, PointTransaction} from "../util/PointTransaction.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {requireServerContext} from "../BotSettingProvider.js";
@@ -21,14 +21,14 @@ export default {
 		if (user.id !== interaction.user.id) {
 			context.logAction(interaction.user, `Removed win of ${points} points from ${user}`, Colors.Yellow);
 		}
-		await interaction.editReply(buildRemoveWinEmbed(interaction.user, user.id, transaction));
+		await interaction.editReply(buildRemoveWinEmbed(interaction.user, transaction));
 	}
 };
 
-function buildRemoveWinEmbed(user: User, target: Snowflake, transaction: PointTransaction) {
+function buildRemoveWinEmbed(user: User, transaction: PointTransaction) {
 	return {
 		embeds: [
-			new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()}).setDescription(transaction.toMessageComponent().addressUser(user.id).toString()).setTimestamp().setColor(user.id === target ? Colors.Red : Colors.Yellow).toJSON()
+			transaction.toMessageComponent().buildEmbed(user, Colors.Red)
 		]
 	};
 }
@@ -78,6 +78,6 @@ export async function tryRemoveEntryMessage(context: ServerContext, message: Mes
 	if (target !== message.author.id) {
 		context.logAction(message.author, `Removed win of ${points} points from <@${target}>`, Colors.Yellow);
 	}
-	await message.reply(buildRemoveWinEmbed(message.author, target, transaction));
+	await message.reply(buildRemoveWinEmbed(message.author, transaction));
 	return true;
 }
