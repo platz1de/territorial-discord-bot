@@ -1,5 +1,5 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, GuildMember, NewsChannel, PermissionFlagsBits, SlashCommandBuilder, TextChannel} from "discord.js";
-import {requireServerContext, updateClanTag, updateSettings} from "../BotSettingProvider.js";
+import {requireServerContext} from "../BotSettingProvider.js";
 import {client, getCommandId} from "../PointManager.js";
 import {getOrSendMessage} from "../util/ClaimWinChannel.js";
 import {ServerContext} from "../util/ServerContext.js";
@@ -44,7 +44,7 @@ async function showSettingsEmbed(interaction: ChatInputCommandInteraction, conte
 
 	let changes = [], isCritical = false;
 	if (settings.auto_points || settings.win_feed || settings.claim_channel) {
-		if (!settings.tag) {
+		if (!context.getClanTag()) {
 			changes.push(`This server doesn't have a clan tag set! Use </settings settag:${getCommandId("settings")}> to set it!`);
 			isCritical = true;
 		}
@@ -157,7 +157,7 @@ function getSettingsFields(context: ServerContext, page: number): { name: string
 			return [
 				{
 					name: "🏷️ Clan Tag",
-					value: `\`${settings.tag || "None"}\`\nSet this to enable the full feature set.\nEdit: </settings settag:${getCommandId("settings")}>`
+					value: `\`${context.getClanTag() || "None"}\`\nSet this to enable the full feature set.\nEdit: </settings settag:${getCommandId("settings")}>`
 				},
 				{
 					name: "♻ Automatic Point Management",
@@ -199,7 +199,7 @@ function getSettingsFields(context: ServerContext, page: number): { name: string
 				},
 				{
 					name: "📋 Clan Feed",
-					value: `${settings.webhooks.length} feeds\nFeeds allow you to get yours or all clan wins posted in a channel.\nEdit: </subscribefeed:${getCommandId("subscribefeed")}> & </unsubscribefeed:${getCommandId("unsubscribefeed")}>`
+					value: `${context.getWebhooks().length} feeds\nFeeds allow you to get yours or all clan wins posted in a channel.\nEdit: </subscribefeed:${getCommandId("subscribefeed")}> & </unsubscribefeed:${getCommandId("unsubscribefeed")}>`
 				}
 			];
 		case 3:
@@ -246,7 +246,7 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 		const description = data.options.getString("description", true);
 		settings.claim_channel_description = description;
 		await data.editReply(`Set the claim channel description to ${description}!`);
-		await getOrSendMessage(settings);
+		await getOrSendMessage(context);
 	} else if (index === "addfactor") {
 		const name = data.options.getString("name", true);
 		const factor = data.options.getInteger("factor", true);
@@ -264,7 +264,7 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 		}
 		settings.factor_buttons.push({name, factor: factor / 100});
 		await data.editReply(`Added the factor button ${name} with factor ${factor}%!`);
-		await getOrSendMessage(settings);
+		await getOrSendMessage(context);
 	} else if (index === "removefactor") {
 		const name = data.options.getString("name", true);
 		if (!settings.factor_buttons.some((f) => f.name === name)) {
@@ -273,15 +273,15 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 		}
 		settings.factor_buttons.splice(settings.factor_buttons.findIndex((f) => f.name === name), 1);
 		await data.editReply(`Removed the factor button ${name}!`);
-		await getOrSendMessage(settings);
+		await getOrSendMessage(context);
 	} else if (index === "settag") {
 		const tag = data.options.getString("tag", true);
 		if (tag.length > 7) {
 			await data.editReply("Invalid tag! Must be 7 characters or fewer!");
 			return;
 		}
-		updateClanTag(settings, tag === "" ? null : tag.toUpperCase());
-		await data.editReply(`Set the clan tag to ${settings.tag || "None"}!`);
+		context.setClanTag(tag === "" ? null : tag.toUpperCase());
+		await data.editReply(`Set the clan tag to ${context.getClanTag() || "None"}!`);
 	} else if (["addchannel", "removechannel", "setlogchannel", "setupdatechannel", "setwinfeed", "setclaimchannel"].includes(index)) {
 		let channel = data.options.getChannel("channel", true);
 		if (!(channel instanceof TextChannel || channel instanceof NewsChannel)) {
@@ -320,7 +320,7 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 			case "setclaimchannel":
 				settings.claim_channel = channel.id;
 				await data.editReply(`Set the claim channel to <#${channel.id}>!`);
-				await getOrSendMessage(settings);
+				await getOrSendMessage(context);
 				break;
 		}
 	} else {
@@ -382,5 +382,4 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 				break;
 		}
 	}
-	updateSettings();
 }

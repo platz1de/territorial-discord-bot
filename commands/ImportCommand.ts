@@ -1,7 +1,7 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, Message, PermissionFlagsBits, SlashCommandBuilder, User} from "discord.js";
 import {createErrorEmbed} from "../util/EmbedUtil.js";
 import {config, getCommandId} from "../PointManager.js";
-import {requireServerContext, updateSettings} from "../BotSettingProvider.js";
+import {requireServerContext} from "../BotSettingProvider.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {createPointTransaction} from "../util/PointTransaction.js";
 import {CommandError} from "../message/CommandError.js";
@@ -82,7 +82,6 @@ function importUnbelievaBoat(context: ServerContext, user: User, msg: Message, p
 			}, 5000);
 		} else {
 			context.getSettings().status |= 0x01;
-			updateSettings();
 		}
 	}).catch(async e => {
 		console.error(e);

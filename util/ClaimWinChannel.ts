@@ -52,7 +52,7 @@ export async function handleChannelInteraction(interaction: Interaction) {
 	if (interaction.isButton()) {
 		const factor = guilds.get(context.guild.id)?.get(interaction.customId);
 		if (!factor) return;
-		let clan = context.getSettings().tag;
+		let clan = context.getClanTag();
 		if (!clan) {
 			interaction.reply({
 				embeds: [

@@ -1,10 +1,10 @@
-import {WebhookClient} from "discord.js";
+import {Snowflake, WebhookClient} from "discord.js";
 import {client} from "../PointManager.js";
 import {sendToFeed} from "./ClaimWinFeed.js";
 import {ClanGame} from "./ClanGame.js";
 
 let cache: ClanGame[] = [];
-let subscribers: { [key: string]: string[] } = {};
+let subscribers: Map<Snowflake, Set<string>> = new Map();
 
 export function addToCache(data: string) {
 	let message = JSON.parse(data).data;
@@ -24,9 +24,10 @@ export function addToCache(data: string) {
 	cache.push(result);
 }
 
-function sendToSubscribers(clan: string, message: string) {
-	for (const webhook of subscribers[clan] || []) {
+function sendToSubscribers(clan: Snowflake, message: string) {
+	for (const webhook of subscribers.get(clan) || []) {
 		const wh = new WebhookClient({url: webhook});
+		// TODO: unsubscribe if webhook no longer exists
 		wh.send({
 			content: message,
 			username: client.user?.username,
@@ -35,22 +36,18 @@ function sendToSubscribers(clan: string, message: string) {
 	}
 }
 
-export function subscribe(clan: string, webhook: string) {
-	if (!subscribers.hasOwnProperty(clan)) {
-		subscribers[clan] = [];
+export function subscribe(clan: Snowflake, webhook: string) {
+	if (!subscribers.has(clan)) {
+		subscribers.set(clan, new Set());
 	}
-	if (!subscribers[clan].includes(webhook)) {
-		subscribers[clan].push(webhook);
-	}
+	subscribers.get(clan)?.add(webhook);
 }
 
-export function unsubscribe(clan: string, webhook: string) {
-	if (subscribers.hasOwnProperty(clan)) {
-		subscribers[clan] = subscribers[clan].filter(w => w !== webhook);
-	}
+export function unsubscribe(clan: Snowflake, webhook: string) {
+	subscribers.get(clan)?.delete(webhook);
 }
 
-export function getCacheForClan(clan: string): ClanGame[] {
+export function getCacheForClan(clan: Snowflake): ClanGame[] {
 	return cache.filter(entry => entry.clan === clan);
 }
 

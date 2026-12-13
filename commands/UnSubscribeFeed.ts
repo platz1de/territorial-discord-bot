@@ -1,6 +1,5 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder, Snowflake} from "discord.js";
-import {requireServerContext, updateSettings} from "../BotSettingProvider.js";
-import {unsubscribe} from "../util/GameDataDistributor.js";
+import {requireServerContext} from "../BotSettingProvider.js";
 import {CommandError} from "../message/CommandError.js";
 import {ObjectStorage} from "../util/ObjectStorage.js";
 
@@ -11,13 +10,13 @@ export default {
 		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 	execute: async (interaction: ChatInputCommandInteraction) => {
 		const context = requireServerContext(interaction);
-		if (context.getSettings().webhooks.length === 0) {
+		if (context.getWebhooks().length === 0) {
 			throw new CommandError("⚠ You are not subscribed to any feeds!");
 		}
 		let rows = [];
-		for (let i = 0; i < context.getSettings().webhooks.length; i += 5) {
+		for (let i = 0; i < context.getWebhooks().length; i += 5) {
 			const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-				...context.getSettings().webhooks.slice(i, i + 5).map(webhook => new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId(storage.put(webhook)).setLabel(webhook.clan))
+				...context.getWebhooks().slice(i, i + 5).map(webhook => new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId(storage.put(webhook)).setLabel(webhook.clan))
 			);
 			rows.push(row);
 		}
@@ -36,9 +35,7 @@ export default {
 			await i.deferUpdate();
 			const webhook = storage.get(i.customId);
 			if (!webhook) return;
-			context.getSettings().webhooks.splice(context.getSettings().webhooks.indexOf(webhook), 1);
-			unsubscribe(webhook.clan, webhook.url);
-			updateSettings();
+			context.removeWebhook(webhook.clan, webhook.url);
 			await msg.edit({
 				embeds: [
 					new EmbedBuilder().setAuthor({name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL()}).setDescription(`Successfully unsubscribed from the clan win feed for \`${webhook.clan}\` in <#${webhook.channel}>!`).setTimestamp().toJSON()
