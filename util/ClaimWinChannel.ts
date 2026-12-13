@@ -1,15 +1,16 @@
-import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder, GuildMember, Interaction, Message, MessageFlags, NewsChannel, StringSelectMenuBuilder, TextChannel} from "discord.js";
+import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder, Interaction, Message, MessageFlags, NewsChannel, Snowflake, StringSelectMenuBuilder, TextChannel} from "discord.js";
 import {client} from "../PointManager.js";
 import {getCacheForClan} from "./GameDataDistributor.js";
-import {BulkPointTransaction} from "./BulkPointTransaction.js";
-import {LimitedServerSettings} from "./ServerContext.js";
+import {ServerContext} from "./ServerContext.js";
 import {getServerContext} from "../BotSettingProvider.js";
+import {ObjectStorage} from "./ObjectStorage.js";
+import {ClanGame} from "./ClanGame.js";
 
-export async function getOrSendMessage(context: LimitedServerSettings) {
-	if (!context.claim_channel) return;
-	const guild = client.guilds.cache.get(context.guild_id);
-	if (!guild) return;
-	const channel = guild.channels.cache.get(context.claim_channel);
+const guilds: Map<Snowflake, ObjectStorage<{name: string, factor: number}>> = new Map();
+const storage = new ObjectStorage<{game: ClanGame, factor: {name: string, factor: number}}>(20 * 60 * 1000);
+
+export async function getOrSendMessage(context: ServerContext) {
+	const channel = await context.getClaimChannel();
 	if (!channel || !(channel instanceof TextChannel || channel instanceof NewsChannel)) return;
 	const history = await channel.messages.fetch({limit: 100});
 	let message: Message | undefined;
@@ -19,20 +20,14 @@ export async function getOrSendMessage(context: LimitedServerSettings) {
 			break;
 		}
 	}
-	let buttons = [];
-	for (const factor in context.factor_buttons) {
-		buttons.push(
-			new ButtonBuilder().setCustomId(`claim_channel_factor_${factor}`).setLabel(context.factor_buttons[factor].name).setStyle(ButtonStyle.Primary)
-		);
-	}
-	if (buttons.length === 0) {
-		buttons.push(
-			new ButtonBuilder().setCustomId("claim_channel").setLabel("Claim Points").setStyle(ButtonStyle.Primary)
-		);
-	}
+
+	const guildStorage = new ObjectStorage<{name: string, factor: number}>();
+	guilds.set(context.guild.id, guildStorage);
+	const buttons = context.getClaimFactors().map(factor =>
+		new ButtonBuilder().setCustomId(guildStorage.put(factor)).setLabel(factor.name).setStyle(ButtonStyle.Primary));
 	let content = {
 		embeds: [
-			new EmbedBuilder().setTitle("Claim Win").setDescription(context.claim_channel_description).setColor(Colors.Blue).setFooter({text: "Click the button below to claim your win"}).toJSON()
+			new EmbedBuilder().setTitle("Claim Win").setDescription(context.getSettings().claim_channel_description).setColor(Colors.Blue).setFooter({text: "Click the button below to claim your win"}).toJSON()
 		],
 		components: [
 			new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)
@@ -51,10 +46,12 @@ export async function getOrSendMessage(context: LimitedServerSettings) {
 }
 
 export async function handleChannelInteraction(interaction: Interaction) {
-	if (interaction.isButton() && interaction.member instanceof GuildMember) {
-		if (interaction.customId !== "claim_channel" && !interaction.customId.startsWith("claim_channel_factor_")) return;
-		const context = getServerContext(interaction.guild);
-		if (!context) return;
+	const context = getServerContext(interaction.guild);
+	if (!context) return;
+
+	if (interaction.isButton()) {
+		const factor = guilds.get(context.guild.id)?.get(interaction.customId);
+		if (!factor) return;
 		let clan = context.getSettings().tag;
 		if (!clan) {
 			interaction.reply({
@@ -75,37 +72,28 @@ export async function handleChannelInteraction(interaction: Interaction) {
 			}).catch(() => {});
 			return;
 		}
-		let factorId = "n";
-		if (interaction.customId.startsWith("claim_channel_factor_")) {
-			factorId = interaction.customId.substring(21);
-		}
-		let clanTag = clan;
+		const options = choices.map(game => ({
+			label: `${game.contest ? "Contest" : "Clan game"} with ${game.playerCount} players on ${game.map}`,
+			value: storage.put({game, factor})
+		}));
 		interaction.reply({
 			embeds: [
 				new EmbedBuilder().setAuthor({name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL()}).setDescription("Please select a game to claim the win for!").setColor(Colors.Blue).setTimestamp().toJSON()
 			],
 			components: [
 				new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-					new StringSelectMenuBuilder().setCustomId("claim_channel").setPlaceholder("Select a game").addOptions(choices.map((choice) => {
-						return {label: choice.contest ? "Contest with " + choice.playerCount + " players on " + choice.map : "Clan game with " + choice.playerCount + " players on " + choice.map, value: `${choice.contest ? "cont" : "norm"}-${choice.map}-${choice.playerCount}-${factorId}-` + Math.random().toString(10)}
-					}))
+					new StringSelectMenuBuilder().setCustomId("claim_channel").setPlaceholder("Select a game").addOptions(options)
 				)
 			],
 			flags: MessageFlags.Ephemeral
 		}).catch(() => {});
-	} else if (interaction.isStringSelectMenu() && interaction.member instanceof GuildMember) {
-		if (interaction.customId !== "claim_channel") return;
-		const context = getServerContext(interaction.guild);
-		if (!context) return;
-		let value = interaction.values[0];
-		let parts = value.split("-");
-		let contest = parts[0] === "cont";
-		let map = parts[1];
-		let points = parseInt(parts[2]) * (contest ? 2 : 1);
-		let factor = parts[3];
+	} else if (interaction.isStringSelectMenu() && interaction.customId === "claim_channel") {
+		const data = storage.get(interaction.values[0]);
+		if (!data) return;
 
-		const transaction = new BulkPointTransaction(context.guild, context.getActiveMultiplier(), points, 1);
-		await transaction.apply(interaction.user.id, factor !== "n" && context.getSettings().factor_buttons[parseInt(factor)] ? context.getSettings().factor_buttons[parseInt(factor)].factor : 1);
+		const points = data.game.playerCount * (data.game.contest ? 2 : 1);
+		const transaction = context.createBulkTransaction(points, 1);
+		await transaction.apply(interaction.user.id, data.factor.factor);
 		interaction.reply({
 			embeds: [
 				new EmbedBuilder().setAuthor({name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL()}).setDescription(transaction.getPart(interaction.user.id)!.toMessageComponent().addressUser(interaction.user.id).toString()).setColor(Colors.Green).setTimestamp().toJSON()

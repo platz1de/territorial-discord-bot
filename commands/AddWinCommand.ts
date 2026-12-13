@@ -1,5 +1,5 @@
 import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, GuildMember, Message, MessageFlags, ModalBuilder, SlashCommandBuilder, Snowflake, TextInputBuilder, TextInputStyle, User} from "discord.js";
-import {MultiplierSetting, requireServerContext} from "../BotSettingProvider.js";
+import {requireServerContext} from "../BotSettingProvider.js";
 import {BulkPointTransaction} from "../util/BulkPointTransaction.js";
 import {buildMessageReplyContext} from "../util/InteractionContext.js";
 import {ServerContext} from "../util/ServerContext.js";
@@ -17,17 +17,16 @@ export default {
 			throw new CommandError("❌ You can't add points to other members!");
 		}
 		validatePointInput(points);
-		const multiplier = context.getActiveMultiplier();
-		const transaction = new BulkPointTransaction(context.guild, multiplier, points, 1);
+		const transaction = context.createBulkTransaction(points, 1);
 		await transaction.apply(user.id);
 		if (user.id !== interaction.user.id) {
 			context.logAction(interaction.user, `Added ${points} points to ${user}`, Colors.Yellow);
 		}
-		await showAddWinEmbed(context, interaction.user, points, [user.id], transaction, multiplier, interaction.editReply);
+		await showAddWinEmbed(context, interaction.user, points, [user.id], transaction, interaction.editReply);
 	}
 };
 
-async function showAddWinEmbed(context: ServerContext, user: User, points: number, targets: Snowflake[], transaction: BulkPointTransaction, multiplier: MultiplierSetting | null, reply: (content: BaseMessageOptions) => Promise<Message>) {
+async function showAddWinEmbed(context: ServerContext, user: User, points: number, targets: Snowflake[], transaction: BulkPointTransaction, reply: (content: BaseMessageOptions) => Promise<Message>) {
 	const msg = await reply({
 		embeds: [
 			new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()})
@@ -66,7 +65,7 @@ async function showAddWinEmbed(context: ServerContext, user: User, points: numbe
 				await transaction.editPoints(newPoints);
 				context.logAction(user, `Edited ${targets.length === 1 ? `<@${targets[0]}>'s` : `<@${user.id}>'s bulk add`} win points by ${newPoints - points} (${points} -> ${newPoints})`, Colors.Yellow);
 				collector.stop();
-				await showAddWinEmbed(context, user, newPoints, targets, transaction, multiplier, reply);
+				await showAddWinEmbed(context, user, newPoints, targets, transaction, reply);
 				await i2.editReply({content: "✅ Points edited"});
 			}, true);
 		}).catch(async () => {
@@ -129,7 +128,6 @@ export async function tryAddEntryMessage(context: ServerContext, message: Messag
 		return false; //Not the right command probably
 	}
 	validatePointInput(points);
-	const multiplier = context.getActiveMultiplier();
 	if (targets.length === 1) {
 		const target = targets[0];
 		if (target !== message.author.id && !context.hasModAccess(message)) {
@@ -141,8 +139,8 @@ export async function tryAddEntryMessage(context: ServerContext, message: Messag
 	} else {
 		context.logAction(message.author, `Added ${points} points to ${targets.length} members`, Colors.Yellow);
 	}
-	const transaction = new BulkPointTransaction(context.guild, multiplier, points, 1);
+	const transaction = context.createBulkTransaction(points, 1);
 	await Promise.all(targets.map(transaction.apply));
-	await showAddWinEmbed(context, message.author, points, targets, transaction, multiplier, buildMessageReplyContext(message));
+	await showAddWinEmbed(context, message.author, points, targets, transaction, buildMessageReplyContext(message));
 	return true;
 }

@@ -2,6 +2,9 @@ import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInp
 import {requireServerContext, updateSettings} from "../BotSettingProvider.js";
 import {unsubscribe} from "../util/GameDataDistributor.js";
 import {CommandError} from "../message/CommandError.js";
+import {ObjectStorage} from "../util/ObjectStorage.js";
+
+const storage: ObjectStorage<{clan: string, url: string, channel: Snowflake}> = new ObjectStorage(20 * 60 * 1000);
 
 export default {
 	slashData: new SlashCommandBuilder().setName("unsubscribefeed").setDescription("UnSubscribe from a clan win feed")
@@ -14,7 +17,7 @@ export default {
 		let rows = [];
 		for (let i = 0; i < context.getSettings().webhooks.length; i += 5) {
 			const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-				...context.getSettings().webhooks.slice(i, i + 5).map((webhook: { clan: string, channel: Snowflake }) => new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId(webhook.clan + " ".repeat(10) + webhook.channel).setLabel(webhook.clan))
+				...context.getSettings().webhooks.slice(i, i + 5).map(webhook => new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId(storage.put(webhook)).setLabel(webhook.clan))
 			);
 			rows.push(row);
 		}
@@ -31,7 +34,7 @@ export default {
 		collector.on("collect", async i => {
 			if (!(i instanceof ButtonInteraction) || i.message.id !== msg.id || i.user.id !== interaction.user.id) return;
 			await i.deferUpdate();
-			const webhook = context.getSettings().webhooks.find((webhook: { clan: string, channel: Snowflake }) => webhook.clan + " ".repeat(10) + webhook.channel === i.customId);
+			const webhook = storage.get(i.customId);
 			if (!webhook) return;
 			context.getSettings().webhooks.splice(context.getSettings().webhooks.indexOf(webhook), 1);
 			unsubscribe(webhook.clan, webhook.url);

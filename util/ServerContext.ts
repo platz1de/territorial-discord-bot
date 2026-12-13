@@ -1,6 +1,7 @@
 import {ColorResolvable, EmbedBuilder, Guild, GuildMember, Interaction, Message, TextChannel, User} from "discord.js";
 import {type MultiplierSetting, ServerSetting, updateSettings} from "../BotSettingProvider.js";
 import {RewardManager} from "./RewardManager.js";
+import {BulkPointTransaction} from "./BulkPointTransaction.js";
 
 export type LimitedServerSettings = Omit<ServerSetting, "multiplier">;
 
@@ -31,6 +32,10 @@ export class ServerContext {
 		return this.settings;
 	}
 
+	createBulkTransaction(points: number, wins: number): BulkPointTransaction {
+		return new BulkPointTransaction(this.guild, this.getActiveMultiplier(), points, wins);
+	}
+
 	getActiveMultiplier(): MultiplierSetting | null {
 		if (this.settings.multiplier === null) return null;
 		if (this.settings.multiplier.end !== null && this.settings.multiplier.end < Date.now()) {
@@ -48,6 +53,18 @@ export class ServerContext {
 	clearMultiplier() {
 		this.settings.multiplier = null;
 		updateSettings();
+	}
+
+	async getClaimChannel() {
+		if (this.settings.claim_channel === null) return null;
+		return this.guild.channels.fetch(this.settings.claim_channel).catch(() => null);
+	}
+
+	getClaimFactors() {
+		if (this.settings.factor_buttons.length === 0) {
+			return [{name: "Claim Points", factor: 1}];
+		}
+		return this.settings.factor_buttons;
 	}
 
 	logAction(user: User, action: string, color: ColorResolvable) {
