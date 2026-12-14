@@ -4,7 +4,7 @@ import {RewardManager} from "./RewardManager.js";
 import {BulkPointTransaction} from "./BulkPointTransaction.js";
 import {subscribe, unsubscribe} from "./GameDataDistributor.js";
 
-export type LimitedServerSettings = Omit<ServerSetting, "multiplier" | "tag" | "webhooks">;
+export type LimitedServerSettings = Pick<ServerSetting, "channel_id" | "claim_channel_description" | "log_channel_id" | "update_channel_id" | "mod_roles" | "factor_buttons" | "auto_points" | "win_feed">;
 
 export class ServerContext {
 	readonly guild: Guild;
@@ -14,8 +14,7 @@ export class ServerContext {
 	constructor(guild: Guild, settings: ServerSetting) {
 		this.guild = guild;
 		this.settings = settings;
-		this.rewards = new RewardManager(guild.id);
-		this.rewards.loadRewards(settings);
+		this.rewards = new RewardManager(guild.id, settings.rewards);
 	}
 
 	// TODO: remove undefined and null from this signature
@@ -45,6 +44,14 @@ export class ServerContext {
 	setClanTag(clanTag: string | null) {
 		updateClanTag(this, clanTag);
 		this.settings.tag = clanTag;
+	}
+
+	isOnlyHighestRole() {
+		return this.settings.roles === "highest";
+	}
+
+	toggleOnlyHighestRole() {
+		this.settings.roles = this.settings.roles === "highest" ? "all" : "highest";
 	}
 
 	getActiveMultiplier(): MultiplierSetting | null {
@@ -77,9 +84,22 @@ export class ServerContext {
 		this.settings.webhooks = this.settings.webhooks.filter(webhook => webhook.clan !== clan || webhook.url !== url);
 	}
 
+	async getWinFeedChannel() {
+		if (this.settings.win_feed === null) return null;
+		return this.guild.channels.fetch(this.settings.win_feed).catch(() => null);
+	}
+
+	setWinFeedChannel(channel: Snowflake | null) {
+		this.settings.win_feed = channel;
+	}
+
 	async getClaimChannel() {
 		if (this.settings.claim_channel === null) return null;
 		return this.guild.channels.fetch(this.settings.claim_channel).catch(() => null);
+	}
+
+	setClaimChannel(channel: Snowflake | null) {
+		this.settings.claim_channel = channel;
 	}
 
 	getClaimFactors() {

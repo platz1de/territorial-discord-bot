@@ -43,7 +43,7 @@ async function showSettingsEmbed(interaction: ChatInputCommandInteraction, conte
 	if (!guild) return;
 
 	let changes = [], isCritical = false;
-	if (settings.auto_points || settings.win_feed || settings.claim_channel) {
+	if (settings.auto_points || settings.win_feed || await context.getClaimChannel()) {
 		if (!context.getClanTag()) {
 			changes.push(`This server doesn't have a clan tag set! Use </settings settag:${getCommandId("settings")}> to set it!`);
 			isCritical = true;
@@ -79,9 +79,8 @@ async function showSettingsEmbed(interaction: ChatInputCommandInteraction, conte
 			changes.push(`I don't have permission to send messages in ${updateChannel}`);
 		}
 	}
-	const winFeed = settings.win_feed;
-	if (winFeed) {
-		const channel = guild.channels.cache.get(winFeed);
+	if (context.getSettings().win_feed) {
+		const channel = context.getWinFeedChannel();
 		if (!channel || !(channel instanceof TextChannel || channel instanceof NewsChannel)) {
 			changes.push(`Invalid win feed ${channel}`);
 		} else {
@@ -96,18 +95,17 @@ async function showSettingsEmbed(interaction: ChatInputCommandInteraction, conte
 			settings.mod_roles.splice(settings.mod_roles.indexOf(role), 1);
 		}
 	}
-	if (settings.rewards.length !== 0) {
+	if (context.rewards.getRewardList().length !== 0) {
 		if (!guild.members.cache.get(client.user!.id)?.permissions.has(PermissionFlagsBits.ManageRoles)) {
 			changes.push("I don't have permission to manage roles");
 		}
 	}
-	for (const role of settings.rewards) {
-		if (!guild.roles.cache.has(role.role_id)) {
-			changes.push(`Removed invalid role ${role.role_id} from the reward roles`);
-			settings.rewards.splice(settings.rewards.indexOf(role), 1);
-			context.rewards.loadRewards(settings);
-		} else if (guild.roles.cache.get(role.role_id)?.editable !== true) {
-			changes.push(`I don't have permission to give out <@&${role.role_id}>`);
+	for (const reward of context.rewards.getRewardList()) {
+		if (!guild.roles.cache.has(reward.role_id)) {
+			changes.push(`Removed invalid role ${reward.role_id} from the reward roles`);
+			context.rewards.removeReward(reward.role_id);
+		} else if (guild.roles.cache.get(reward.role_id)?.editable !== true) {
+			changes.push(`I don't have permission to give out <@&${reward.role_id}>`);
 		}
 	}
 	let embeds = [];
@@ -116,7 +114,7 @@ async function showSettingsEmbed(interaction: ChatInputCommandInteraction, conte
 	}
 	embeds.push(new EmbedBuilder().setAuthor({name: guild.name, iconURL: guild.iconURL() || undefined})
 		.setTitle(["Point Management Settings", "Win Claiming Settings", "Channel Settings", "Role Settings"][page])
-		.addFields(getSettingsFields(context, page))
+		.addFields(await getSettingsFields(context, page))
 		.setColor(Colors.Blurple).setFooter({
 			text: "Use buttons below to navigate"
 		}).setTimestamp().toJSON());
@@ -149,7 +147,7 @@ async function showSettingsEmbed(interaction: ChatInputCommandInteraction, conte
 	});
 }
 
-function getSettingsFields(context: ServerContext, page: number): { name: string, value: string }[] {
+async function getSettingsFields(context: ServerContext, page: number): Promise<{ name: string, value: string }[]> {
 	const settings = context.getSettings();
 	switch (page) {
 		case 0:
@@ -169,14 +167,16 @@ function getSettingsFields(context: ServerContext, page: number): { name: string
 				}
 			];
 		case 1:
+			const winFeed = await context.getWinFeedChannel();
+			const claimChannel = await context.getClaimChannel();
 			return [
 				{
 					name: "📝 Win Feed",
-					value: (settings.win_feed ? `<#${settings.win_feed}>` : "Inactive") + `\nPosts a message in this channel when your clan wins a game. Allows members to claim points.\nEdit: </settings setwinfeed:${getCommandId("settings")}> & </settings removewinfeed:${getCommandId("settings")}>`
+					value: (winFeed ? winFeed.toString() : "Inactive") + `\nPosts a message in this channel when your clan wins a game. Allows members to claim points.\nEdit: </settings setwinfeed:${getCommandId("settings")}> & </settings removewinfeed:${getCommandId("settings")}>`
 				},
 				{
 					name: "📑 Claim Channel",
-					value: (settings.claim_channel ? `<#${settings.claim_channel}>` : "Inactive") + `\nDescription: ${settings.claim_channel_description}\nAllows members to claim points for games they won by selecting a recent game.\nEdit: </settings setclaimchannel:${getCommandId("settings")}> & </settings removeclaimchannel:${getCommandId("settings")}> & </settings setclaimchanneldescription:${getCommandId("settings")}>`
+					value: (claimChannel ? claimChannel.toString() : "Inactive") + `\nDescription: ${settings.claim_channel_description}\nAllows members to claim points for games they won by selecting a recent game.\nEdit: </settings setclaimchannel:${getCommandId("settings")}> & </settings removeclaimchannel:${getCommandId("settings")}> & </settings setclaimchanneldescription:${getCommandId("settings")}>`
 				},
 				{
 					name: "🔘 Factor Buttons",
@@ -210,7 +210,7 @@ function getSettingsFields(context: ServerContext, page: number): { name: string
 				},
 				{
 					name: "🏷️ Roles",
-					value: `\`${settings.roles}\` (${settings.roles === "all" ? "Keep all roles a member has unlocked" : "Only the highest role a member unlocked"})\nGeneral behaviour of reward roles.\nEdit: </settings toggleroles:${getCommandId("settings")}>`
+					value: `${context.isOnlyHighestRole() ? "Members only have the highest role they unlocked" : "Members have all roles they unlocked"})\nGeneral behaviour of reward roles.\nEdit: </settings toggleroles:${getCommandId("settings")}>`
 				},
 				{
 					name: "🏆 Reward Roles",
@@ -227,8 +227,8 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 	const member = data.member;
 	if (!(member instanceof GuildMember)) return;
 	if (index === "toggleroles") {
-		settings.roles = settings.roles === "all" ? "highest" : "all";
-		await data.editReply(`Set roles to \`${settings.roles}\``);
+		context.toggleOnlyHighestRole();
+		await data.editReply(`Set roles to ${context.isOnlyHighestRole() ? "highest role only" : "all roles"}, this change will not automatically apply to all members.\nUse </rolerefresh:${getCommandId("rolerefresh")}> to refresh the roles for selected members.`);
 	} else if (index === "toggleautopoints") {
 		settings.auto_points = !settings.auto_points;
 		if (settings.auto_points) {
@@ -237,10 +237,10 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 			await data.editReply("Disabled automatic point management!");
 		}
 	} else if (index === "removewinfeed") {
-		settings.win_feed = null;
+		context.setWinFeedChannel(null);
 		await data.editReply("Removed the win feed!");
 	} else if (index === "removeclaimchannel") {
-		settings.claim_channel = null;
+		context.setClaimChannel(null);
 		await data.editReply("Removed the claim channel!");
 	} else if (index === "setclaimchanneldescription") {
 		const description = data.options.getString("description", true);
@@ -314,11 +314,11 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 				await data.editReply(`Set the update channel to <#${channel.id}>!`);
 				break;
 			case "setwinfeed":
-				settings.win_feed = channel.id;
+				context.setWinFeedChannel(channel.id);
 				await data.editReply(`Set the win feed to <#${channel.id}>!`);
 				break;
 			case "setclaimchannel":
-				settings.claim_channel = channel.id;
+				context.setClaimChannel(channel.id);
 				await data.editReply(`Set the claim channel to <#${channel.id}>!`);
 				await getOrSendMessage(context);
 				break;
@@ -348,7 +348,7 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 				break;
 			case "addrewardrole":
 				const roleId = role.id;
-				if (settings.rewards.some((r) => r.role_id === roleId)) {
+				if (context.rewards.getRewardList().some((r) => r.role_id === roleId)) {
 					await data.editReply("That role is already a reward role!");
 					return;
 				}
@@ -362,23 +362,17 @@ async function handleSetting(data: ChatInputCommandInteraction, context: ServerC
 					await data.editReply("Invalid amount!");
 					return;
 				}
-				settings.rewards.push({
-					role_id: roleId,
-					type: type === 0 ? "points" : "wins",
-					count: amount
-				});
+				context.rewards.addReward(roleId, amount, type === 0);
 				await data.editReply(`Added <@&${roleId}> as a reward role for ${amount} ${type === 0 ? "points" : "wins"}!`);
-				context.rewards.loadRewards(settings);
 				break;
 			case "removerewardrole":
 				const roleId2 = role.id;
-				if (!settings.rewards.some((r) => r.role_id === roleId2)) {
+				if (!context.rewards.getRewardList().some((r) => r.role_id === roleId2)) {
 					await data.editReply("That role isn't a reward role!");
 					return;
 				}
-				settings.rewards.splice(settings.rewards.findIndex((r) => r.role_id === roleId2), 1);
+				context.rewards.removeReward(roleId2);
 				await data.editReply(`Removed <@&${roleId2}> as a reward role!`);
-				context.rewards.loadRewards(settings);
 				break;
 		}
 	}

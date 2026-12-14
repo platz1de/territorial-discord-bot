@@ -19,7 +19,7 @@ export function addToCache(data: string) {
 	const msg = `**${result.clan}**    ${result.map}    ${result.contest ? "2 x " : ""}${result.playerCount}  [${result.prevClanPoints}->${result.currClanPoints}]`;
 	sendToSubscribers(result.clan, msg);
 	sendToSubscribers("ALL", msg);
-	sendToFeed(result.clan, msg, result.playerCount * (result.contest ? 2 : 1), result).catch(() => {});
+	sendToFeed(result.clan, msg, result.playerCount * (result.contest ? 2 : 1)).catch(() => {});
 
 	cache.push(result);
 }

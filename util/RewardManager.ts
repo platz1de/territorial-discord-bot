@@ -1,7 +1,7 @@
 import {Colors, GuildMember, Snowflake} from "discord.js";
-import {LimitedServerSettings, ServerContext} from "./ServerContext.js";
+import {ServerContext} from "./ServerContext.js";
 import {db} from "../db/DataBaseManager.js";
-import {getServerContext} from "../BotSettingProvider.js";
+import {getServerContext, ServerSetting} from "../BotSettingProvider.js";
 
 export interface RewardAnswer {
 	type: string,
@@ -12,11 +12,14 @@ export interface RewardAnswer {
 
 export class RewardManager {
 	private readonly guild: Snowflake;
+	private readonly settings: ServerSetting["rewards"];
 	private rewards: Reward[] = [];
 	private hierarchy: number[] = [];
 
-	constructor(guild: Snowflake) {
+	constructor(guild: Snowflake, settings: ServerSetting["rewards"]) {
 		this.guild = guild;
+		this.settings = settings;
+		this.refresh();
 	}
 
 	getRewardList(): Reward[] {
@@ -69,11 +72,11 @@ export class RewardManager {
 		return progress;
 	}
 
-	loadRewards(setting: LimitedServerSettings) {
+	private refresh() {
 		let winCache: number[] = [];
 		let pointCache: number[] = [];
 		this.rewards = [];
-		for (const data of setting.rewards) {
+		for (const data of this.settings) {
 			this.rewards.push(new Reward(data.role_id, data.type, data.count));
 			if (data.type === "wins") {
 				winCache.push(this.rewards.length - 1);
@@ -84,6 +87,18 @@ export class RewardManager {
 		winCache.sort((a, b) => this.rewards[a].count - this.rewards[b].count);
 		pointCache.sort((a, b) => this.rewards[a].count - this.rewards[b].count);
 		this.hierarchy = winCache.concat(pointCache);
+	}
+
+	addReward(role: Snowflake, cost: number, isPoints: boolean) {
+		this.settings.push({role_id: role, type: isPoints ? "points" : "wins", count: cost});
+		this.refresh();
+	}
+
+	removeReward(role: Snowflake) {
+		const index = this.settings.findIndex(r => r.role_id === role);
+		if (index === -1) return;
+		this.settings.splice(index, 1);
+		this.refresh();
 	}
 
 	async checkChanges(member: GuildMember, type: string, from: number, to: number): Promise<RewardAnswer[]> {
@@ -99,14 +114,14 @@ export class RewardManager {
 			changes = reward.checkChange(context, member, type, from, to, changes);
 		}
 
-		if (context.getSettings().roles === "highest") {
+		if (context.isOnlyHighestRole()) {
 			setTimeout(() => this.applyHierarchy(member, changes), 2000);
 		}
 
 		return changes;
 	}
 
-	applyHierarchy(member: GuildMember, changes: RewardAnswer[]) {
+	private applyHierarchy(member: GuildMember, changes: RewardAnswer[]) {
 		if (changes.length === 0) return;
 		let lowestPoints = Infinity;
 		let lowestWins = Infinity;

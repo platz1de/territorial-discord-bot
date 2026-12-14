@@ -1,6 +1,5 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder, GuildMember, Interaction, MessageFlags, NewsChannel, TextChannel} from "discord.js";
 import {getServerContext, getServersForClan} from "../BotSettingProvider.js";
-import {ClanGame} from "./ClanGame.js";
 import {BulkPointTransaction} from "./BulkPointTransaction.js";
 import {ObjectStorage} from "./ObjectStorage.js";
 
@@ -13,11 +12,9 @@ type ClaimWinFeedData = {
 	factor: {name: string, factor: number}
 }
 
-export async function sendToFeed(clan: string, message: string, points: number, gameDetails: ClanGame) {
+export async function sendToFeed(clan: string, message: string, points: number) {
 	for (const context of getServersForClan(clan)) {
-		if (!context.getSettings().win_feed) continue;
-		// TODO: Use getWinFeedChannel once we have a proper guild context
-		const channel = context.guild.channels.cache.get(context.getSettings().win_feed!);
+		const channel = await context.getWinFeedChannel();
 		if (!channel || !(channel instanceof TextChannel || channel instanceof NewsChannel)) continue;
 
 		const transaction = context.createBulkTransaction(points, 1);

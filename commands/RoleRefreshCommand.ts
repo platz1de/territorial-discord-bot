@@ -15,7 +15,7 @@ export default {
 			throw new CommandError("❌ Failed to find the requested member!");
 		}
 		const eligible: Reward[] = await context.rewards.calculateEligibleRoles(user.id);
-		if (context.getSettings().roles === "highest") {
+		if (context.isOnlyHighestRole()) {
 			const filtered = context.rewards.filterByHierarchy(eligible);
 			if (filtered.length > 0) {
 				const eligibleRoles = eligible.map(r => r.role_id);
