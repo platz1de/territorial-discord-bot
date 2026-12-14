@@ -1,5 +1,6 @@
 import {Colors, EmbedBuilder, User} from "discord.js";
 import {RewardAnswer} from "./RewardManager.js";
+import {CommandError} from "../message/CommandError.js";
 
 export function createErrorEmbed(user: User, message: string) {
 	return {embeds: [new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()}).setDescription(message).setTimestamp().setColor(Colors.Red).toJSON()]};
@@ -31,4 +32,27 @@ export function formatTime(time: number) {
 	const seconds = Math.floor(time) % 60;
 	if (seconds > 0) res += `${seconds}s`;
 	return res.trim();
+}
+
+export const POINT_PATTERN = /^-?\d{1,5}(?:\s*[x*×]\s*-?\d{1,5}){0,5}/;
+
+export function parsePointInput(input: string, allowNegative = false) {
+	const parts = input.match(POINT_PATTERN)?.[0].replaceAll(/\s/, "").split(/[x*×]/) ?? [];
+	let points = parseInt(parts[0]);
+	for (const factor of parts) {
+		points *= parseInt(factor);
+	}
+
+	validatePointInput(points, allowNegative);
+
+	return points;
+}
+
+export function validatePointInput(points: number, allowNegative = false) {
+	if ((!allowNegative && points < 0) || points === 0 || isNaN(points)) {
+		throw new CommandError("⚠ You need to specify a positive amount of points!");
+	}
+	if (points > 1024 || points < -1024) { // 2 * 512
+		throw new CommandError("⚠ Please only add as many points as you have gained!");
+	}
 }

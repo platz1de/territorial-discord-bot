@@ -2,7 +2,6 @@ import {ActionRowBuilder, AttachmentBuilder, BaseMessageOptions, ButtonBuilder, 
 import {client} from "../PointManager.js";
 import {format} from "../util/EmbedUtil.js";
 import {renderDualChart} from "../util/GraphRenderer.js";
-import {buildMessageReplyContext} from "../util/InteractionContext.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {db} from "../db/DataBaseManager.js";
 import {requireServerContext} from "../BotSettingProvider.js";
@@ -31,7 +30,7 @@ export async function showProfileEmbed(context: ServerContext, user: User, targe
 			);
 			break;
 		case 1:
-			const next: { role: Snowflake, has: number, needs: number }[] = await context.rewards.getProgress(target);
+			const next: {role: Snowflake, has: number, needs: number}[] = await context.rewards.getProgress(target);
 			embed.addFields(
 				next.length > 0 ? {name: "Next Reward", value: next.map(r => `<@&${r.role}>\n[${'🟦'.repeat(Math.floor(r.has / r.needs * 10))}${'⬜'.repeat(10 - Math.floor(r.has / r.needs * 10))}] ${r.has}/${r.needs} (${Math.floor(r.has / r.needs * 100)}%)`).join("\n\n")}
 					: {name: "All done", value: "You already have all the rewards, good job!"}
@@ -49,7 +48,7 @@ export async function showProfileEmbed(context: ServerContext, user: User, targe
 			break;
 	}
 	const targetUser = await client.users.fetch(target);
-	const content : BaseMessageOptions = {
+	const content: BaseMessageOptions = {
 		embeds: [
 			embed.setAuthor({name: targetUser.tag, iconURL: targetUser.displayAvatarURL()}).setColor(Colors.Green).setTimestamp().toJSON()
 		], components: [
@@ -87,39 +86,4 @@ export async function showProfileEmbed(context: ServerContext, user: User, targe
 		} catch (e) {
 		}
 	});
-}
-
-export async function tryProfileEntryMessage(context: ServerContext, message: Message, content: string): Promise<boolean> {
-	let user = null;
-	if (content === "p") {
-		await showProfileEmbed(context, message.author, message.author.id, 0, buildMessageReplyContext(message));
-		return true;
-	}
-	if (content.split(" ").length > 0) {
-		const arg = content.split(" ")[0];
-		if (arg.startsWith("<@") && arg.endsWith(">")) {
-			user = arg.replace(/[<@!>]/g, "");
-		} else if (arg.match(/^\d+$/)) {
-			user = arg;
-		} else {
-			const diff = Infinity;
-			for (const member of context.guild.members.cache.values()) {
-				if (member.user.tag.toLowerCase().includes(arg.toLowerCase())) {
-					const newDiff = member.displayName.length - arg.length;
-					if (newDiff < diff) {
-						user = member.id;
-					}
-				}
-				if (member.displayName.toLowerCase().includes(arg.toLowerCase())) {
-					const newDiff = member.displayName.length - arg.length;
-					if (newDiff < diff) {
-						user = member.id;
-					}
-				}
-			}
-		}
-	}
-	if (!user) return false;
-	await showProfileEmbed(context, message.author, user, 0, buildMessageReplyContext(message));
-	return true;
 }

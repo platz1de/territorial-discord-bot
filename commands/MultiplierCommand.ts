@@ -1,4 +1,4 @@
-import {ChatInputCommandInteraction, Colors, EmbedBuilder, Message, PermissionFlagsBits, SlashCommandBuilder, User} from "discord.js";
+import {ChatInputCommandInteraction, Colors, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder, User} from "discord.js";
 import {createConfirmationEmbed} from "../util/EmbedUtil.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {requireServerContext} from "../BotSettingProvider.js";
@@ -70,7 +70,7 @@ export default {
 	}
 };
 
-function buildMultiplierInformation(context: ServerContext, user: User) {
+export function buildMultiplierInformation(context: ServerContext, user: User) {
 	const multiplier = context.getActiveMultiplier();
 	if (!multiplier) {
 		return {embeds: [new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()}).setDescription(`No multiplier is currently active`).setTimestamp().setColor(Colors.Blurple).toJSON()]};
@@ -81,12 +81,4 @@ function buildMultiplierInformation(context: ServerContext, user: User) {
 				{name: `${multiplier.amount}x Multiplier`, value: `${multiplier.description}\n${multiplier.end ? `Ending in <t:${Math.min(multiplier.end / 1000)}:R>` : `No end set yet`}\nHappy grinding 🚀`, inline: true},
 			).setTimestamp().setColor(Colors.Blurple).toJSON()]
 	};
-}
-
-export async function tryMultiplierEntryMessage(context: ServerContext, message: Message, content: string) : Promise<boolean> {
-	if (["mult", "multi", "multiplier", "boost", "double", "x2"].includes(content)) {
-		await message.reply(buildMultiplierInformation(context, message.author));
-		return true;
-	}
-	return false;
 }

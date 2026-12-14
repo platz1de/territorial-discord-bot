@@ -1,6 +1,5 @@
 import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, Message, SlashCommandBuilder, User} from "discord.js";
 import {format} from "../util/EmbedUtil.js";
-import {buildMessageReplyContext} from "../util/InteractionContext.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {db} from "../db/DataBaseManager.js";
 import {requireServerContext} from "../BotSettingProvider.js";
@@ -18,7 +17,7 @@ export default {
 	}
 };
 
-async function buildLeaderboardPage(context: ServerContext, user: User, page: number, wins: boolean, duration: number, reply: (content: BaseMessageOptions) => Promise<Message>) {
+export async function buildLeaderboardPage(context: ServerContext, user: User, page: number, wins: boolean, duration: number, reply: (content: BaseMessageOptions) => Promise<Message>) {
 	if (isNaN(duration)) duration = 7;
 	const provider = duration === -1 ? db.total : db.daily;
 	const max: number = Math.ceil((provider.entryCount({guild: context.guild.id, duration})) / 10);
@@ -78,24 +77,4 @@ async function buildLeaderboardPage(context: ServerContext, user: User, page: nu
 		} catch (e) {
 		}
 	});
-}
-
-export async function tryLeaderboardEntryMessage(context: ServerContext, message: Message, content: string): Promise<boolean> {
-	let accept = false;
-	if (content.startsWith("lb ")) {
-		accept = true;
-		content = content.substring(3);
-	}
-	if (content === "lb") {
-		accept = true;
-	}
-	if (content.split(" ").length > 0) {
-		if (content.split(" ")[0].slice(-1) === "d") {
-			await buildLeaderboardPage(context, message.author, 1, false, Math.max(0, Math.min(parseInt(content.split(" ")[0].slice(0, -1)), 30)), buildMessageReplyContext(message));
-			return true;
-		}
-	}
-	if (!accept) return false;
-	await buildLeaderboardPage(context, message.author, 1, false, -1, buildMessageReplyContext(message));
-	return true;
 }

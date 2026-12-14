@@ -1,8 +1,8 @@
-import {ChatInputCommandInteraction, Colors, Message, SlashCommandBuilder, Snowflake, User} from "discord.js";
+import {ChatInputCommandInteraction, Colors, SlashCommandBuilder, User} from "discord.js";
 import {createPointTransaction, PointTransaction} from "../util/PointTransaction.js";
-import {ServerContext} from "../util/ServerContext.js";
 import {requireServerContext} from "../BotSettingProvider.js";
 import {CommandError} from "../message/CommandError.js";
+import {validatePointInput} from "../util/EmbedUtil.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("removewin").setDescription("Remove win from a member")
@@ -25,59 +25,10 @@ export default {
 	}
 };
 
-function buildRemoveWinEmbed(user: User, transaction: PointTransaction) {
+export function buildRemoveWinEmbed(user: User, transaction: PointTransaction) {
 	return {
 		embeds: [
 			transaction.toMessageComponent().buildEmbed(user, Colors.Red)
 		]
 	};
-}
-
-function validatePointInput(points: number) {
-	if (points <= 0 || isNaN(points)) {
-		throw new CommandError("⚠ You need to specify a positive amount of points!");
-	}
-	if (points > 1024) { //2 * 512
-		throw new CommandError("⚠ Please only remove as many points as you have gained!");
-	}
-}
-
-export async function tryRemoveEntryMessage(context: ServerContext, message: Message, content: string): Promise<boolean> {
-	if (!context.getSettings().channel_id.includes(message.channel?.id || "0")) return false;
-	let args = content.split(" ");
-	let target: Snowflake = message.author.id;
-	if (args[0]?.match(/<@!?\d+>/)) {
-		// @ts-ignore
-		target = args[0].match(/<@!?(\d+)>/)[1];
-		args.shift();
-	} else if (args[1]?.match(/<@!?\d+>/)) {
-		// @ts-ignore
-		target = args[1].match(/<@!?(\d+)>/)[1];
-	} else if (!isNaN(parseInt(args[0])) && !isNaN(parseInt(args[1]))) {
-		target = args[0];
-		args.shift();
-	}
-	if (target !== message.author.id && !context.hasModAccess(message)) {
-		throw new CommandError("❌ You can't remove points from other members!");
-	}
-	const pointData = args.join(" ").replaceAll("*", "x").replaceAll("×", "x").split("x").map(s => s.trim());
-	let points = parseInt(pointData[0]);
-	for (let i = 1; i < Math.min(4, pointData.length); i++) {
-		const factor = parseInt(pointData[i]);
-		if (factor < 10) {
-			points *= factor;
-		} else points = NaN;
-	}
-	if (isNaN(points) || points >= 0) {
-		return false; //Not the right command probably
-	}
-	points = -points;
-	validatePointInput(points);
-	const multiplier = context.getActiveMultiplier();
-	const transaction = await createPointTransaction(target, context.guild, multiplier, -points, -1);
-	if (target !== message.author.id) {
-		context.logAction(message.author, `Removed win of ${points} points from <@${target}>`, Colors.Yellow);
-	}
-	await message.reply(buildRemoveWinEmbed(message.author, transaction));
-	return true;
 }

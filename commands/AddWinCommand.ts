@@ -1,9 +1,9 @@
-import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, GuildMember, Message, MessageFlags, ModalBuilder, SlashCommandBuilder, Snowflake, TextInputBuilder, TextInputStyle, User} from "discord.js";
+import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, GuildMember, Message, ModalBuilder, SlashCommandBuilder, Snowflake, TextInputBuilder, TextInputStyle, User} from "discord.js";
 import {requireServerContext} from "../BotSettingProvider.js";
 import {BulkPointTransaction} from "../util/BulkPointTransaction.js";
-import {buildMessageReplyContext} from "../util/InteractionContext.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {CommandError, safeUserInteraction} from "../message/CommandError.js";
+import {parsePointInput, validatePointInput} from "../util/EmbedUtil.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("addwin").setDescription("Add win to a member")
@@ -26,7 +26,7 @@ export default {
 	}
 };
 
-async function showAddWinEmbed(context: ServerContext, user: User, points: number, targets: Snowflake[], transaction: BulkPointTransaction, reply: (content: BaseMessageOptions) => Promise<Message>) {
+export async function showAddWinEmbed(context: ServerContext, user: User, points: number, targets: Snowflake[], transaction: BulkPointTransaction, reply: (content: BaseMessageOptions) => Promise<Message>) {
 	const msg = await reply({
 		embeds: [
 			transaction.toMessageComponent().buildEmbed(user, Colors.Green)
@@ -50,16 +50,7 @@ async function showAddWinEmbed(context: ServerContext, user: User, points: numbe
 			if (!(i2.member instanceof GuildMember)) return;
 			if (i2.customId !== "edit" || i2.message?.id !== i.message.id || i2.user.id !== i.user.id) return;
 			await safeUserInteraction(i2, async i3 => {
-				const input = i2.fields.getTextInputValue("points");
-				const pointData = input.replaceAll("*", "x").replaceAll("×", "x").split("x").map(s => s.trim());
-				let newPoints = parseInt(pointData[0]);
-				for (let i = 1; i < Math.min(3, pointData.length); i++) {
-					const factor = parseInt(pointData[i]);
-					if (factor < 5) {
-						newPoints *= factor;
-					} else points = NaN;
-				}
-				validatePointInput(newPoints);
+				const newPoints = parsePointInput(i2.fields.getTextInputValue("points"))
 				await transaction.editPoints(newPoints);
 				context.logAction(user, `Edited ${targets.length === 1 ? `<@${targets[0]}>'s` : `<@${user.id}>'s bulk add`} win points by ${newPoints - points} (${points} -> ${newPoints})`, Colors.Yellow);
 				collector.stop();
@@ -77,68 +68,4 @@ async function showAddWinEmbed(context: ServerContext, user: User, points: numbe
 		} catch (e) {
 		}
 	});
-}
-
-function validatePointInput(points: number) {
-	if (points <= 0 || isNaN(points)) {
-		throw new CommandError("⚠ You need to specify a positive amount of points!");
-	}
-	if (points > 1024) { //2 * 512
-		throw new CommandError("⚠ Please only add as many points as you have gained!");
-	}
-}
-
-export async function tryAddEntryMessage(context: ServerContext, message: Message, content: string): Promise<boolean> {
-	if (!context.getSettings().channel_id.includes(message.channel?.id || "0")) return false;
-	let args = content.split(" ");
-	const mentions: string[] = args.filter(arg => arg.match(/<@!?(\d+)>/));
-	let targets: Snowflake[] = [];
-	if (mentions.length === 0) {
-		targets.push(message.author.id);
-	} else {
-		for (const mention of mentions) {
-			// @ts-ignore
-			const id = mention.match(/<@!?(\d+)>/)[1];
-			const member = await context.guild.members.fetch(id).catch(() => null);
-			if (member) targets.push(member.id);
-		}
-	}
-	targets = targets.filter((member, index, self) => self.indexOf(member) === index);
-	if (targets.length === 0) {
-		throw new CommandError("❌ No valid members found!");
-	}
-	if (targets.length > 1 && !context.hasModAccess(message)) {
-		throw new CommandError("❌ You can't add points to multiple members!");
-	}
-	if (targets.length > 20) {
-		throw new CommandError("❌ You can't add points to more than 20 members at once!");
-	}
-	args = args.filter(arg => !arg.startsWith("<@"));
-	const pointData = args.join(" ").replaceAll("*", "x").replaceAll("×", "x").split("x").map(s => s.trim());
-	let points = parseInt(pointData[0]);
-	for (let i = 1; i < Math.min(3, pointData.length); i++) {
-		const factor = parseInt(pointData[i]);
-		if (factor < 5) {
-			points *= factor;
-		} else points = NaN;
-	}
-	if (isNaN(points) || points <= 0) {
-		return false; //Not the right command probably
-	}
-	validatePointInput(points);
-	if (targets.length === 1) {
-		const target = targets[0];
-		if (target !== message.author.id && !context.hasModAccess(message)) {
-			throw new CommandError("❌ You can't add points to other members!");
-		}
-		if (target !== message.author.id) {
-			context.logAction(message.author, `Added ${points} points to <@${target}>`, Colors.Yellow);
-		}
-	} else {
-		context.logAction(message.author, `Added ${points} points to ${targets.length} members`, Colors.Yellow);
-	}
-	const transaction = context.createBulkTransaction(points, 1);
-	await Promise.all(targets.map(transaction.apply));
-	await showAddWinEmbed(context, message.author, points, targets, transaction, buildMessageReplyContext(message));
-	return true;
 }
