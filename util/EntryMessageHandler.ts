@@ -9,7 +9,6 @@ import {getServerContext} from "../BotSettingProvider.js";
 import {buildMessageReplyContext} from "./InteractionContext.js";
 import {parsePointInput, POINT_PATTERN} from "./EmbedUtil.js";
 import {CommandError} from "../message/CommandError.js";
-import {createPointTransaction} from "./PointTransaction.js";
 
 export async function handleMessage(message: Message) {
 	let content = message.content;
@@ -105,15 +104,16 @@ export async function handleMessage(message: Message) {
 			} else if (firstUser !== message.author.id) {
 				context.logAction(message.author, `Added ${points} points to ${userMention(firstUser)}`, Colors.Yellow);
 			}
-			const transaction = context.createBulkTransaction(points, 1);
-			await Promise.all(Array.from(users).map(transaction.apply));
+			const transaction = context.createPointTransaction(points, 1);
+			await Promise.all(Array.from(users).map(u => transaction.apply(u)));
 			await showAddWinEmbed(context, message.author, points, Array.from(users), transaction, buildMessageReplyContext(message));
 		} else {
 			if (users.size > 1) return; // TODO: We currently only allow removing from one member at a time, add support for multiple
 			if (firstUser !== message.author.id) {
 				context.logAction(message.author, `Removed win of ${-points} points from ${userMention(firstUser)}`, Colors.Yellow);
 			}
-			const transaction = await createPointTransaction(firstUser, context.guild, context.getActiveMultiplier(), points, -1);
+			const transaction = context.createPointTransaction(points, -1);
+			await transaction.apply(firstUser);
 			await message.reply(buildRemoveWinEmbed(message.author, transaction));
 		}
 		return;

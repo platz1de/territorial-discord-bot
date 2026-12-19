@@ -1,8 +1,8 @@
 import {ColorResolvable, EmbedBuilder, Guild, GuildMember, Interaction, Message, Snowflake, TextChannel, User} from "discord.js";
 import {type MultiplierSetting, ServerSetting, updateClanTag} from "../BotSettingProvider.js";
 import {RewardManager} from "./RewardManager.js";
-import {BulkPointTransaction} from "./BulkPointTransaction.js";
 import {subscribe, unsubscribe} from "./GameDataDistributor.js";
+import {PointTransaction} from "./PointTransaction.js";
 
 export type LimitedServerSettings = Pick<ServerSetting, "channel_id" | "claim_channel_description" | "log_channel_id" | "update_channel_id" | "mod_roles" | "factor_buttons" | "auto_points" | "win_feed">;
 
@@ -33,8 +33,12 @@ export class ServerContext {
 		return this.settings;
 	}
 
-	createBulkTransaction(points: number, wins: number): BulkPointTransaction {
-		return new BulkPointTransaction(this.guild, this.getActiveMultiplier(), points, wins);
+	createPointTransaction(points: number, wins: number): PointTransaction {
+		const multiplier = this.getActiveMultiplier();
+		if (multiplier) {
+			return new PointTransaction(this, points, wins, {name: "multiplier", factor: multiplier.amount});
+		}
+		return new PointTransaction(this, points, wins);
 	}
 
 	getClanTag(): string | null {

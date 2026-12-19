@@ -10,7 +10,7 @@ export function createConfirmationEmbed(user: User, message: string) {
 	return {embeds: [new EmbedBuilder().setAuthor({name: user.tag, iconURL: user.displayAvatarURL()}).setDescription(message).setTimestamp().setColor(Colors.Green).toJSON()]};
 }
 
-export function toRewardString(rewards: RewardAnswer[], personal: boolean, short: boolean) {
+export function toRewardString(rewards: readonly RewardAnswer[], personal: boolean, short: boolean) {
 	if (rewards.length === 0) return "";
 	if (rewards[0].type === "Removed") personal = false;
 	return (short ? "\n" : "\n\n") + (personal ? "You gained" : rewards[0].type) + (rewards.length === 1 ? " " : ":\n") + rewards.map(r => `<@&${r.role_id}> for reaching ${r.role_amount} ${r.role_type}`).join("\n") + (personal ? "\nKeep up the good work! 💪" : "");
@@ -37,8 +37,13 @@ export function formatTime(time: number) {
 export const POINT_PATTERN = /^-?\d{1,5}(?:\s*[x*×]\s*-?\d{1,5}){0,5}/;
 
 export function parsePointInput(input: string, allowNegative = false) {
-	const parts = input.match(POINT_PATTERN)?.[0].replaceAll(/\s/, "").split(/[x*×]/) ?? [];
-	let points = parseInt(parts[0]);
+	const parts = input.match(POINT_PATTERN)?.[0].replaceAll(/\s/g, "").split(/[x*×]/) ?? [];
+
+	if (parts.length === 0) {
+		throw new CommandError("⚠ You need to specify a positive amount of points!");
+	}
+
+	let points = 1;
 	for (const factor of parts) {
 		points *= parseInt(factor);
 	}

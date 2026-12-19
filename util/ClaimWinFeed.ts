@@ -1,13 +1,13 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder, GuildMember, Interaction, MessageFlags, NewsChannel, TextChannel} from "discord.js";
 import {getServerContext, getServersForClan} from "../BotSettingProvider.js";
-import {BulkPointTransaction} from "./BulkPointTransaction.js";
 import {ObjectStorage} from "./ObjectStorage.js";
+import {PointTransaction} from "./PointTransaction.js";
 
 const CLAIM_TIME = 5 * 60 * 1000; // 5 minutes
 const storage = new ObjectStorage<ClaimWinFeedData>(CLAIM_TIME);
 
 type ClaimWinFeedData = {
-	transaction: BulkPointTransaction,
+	transaction: PointTransaction,
 	original: string,
 	factor: {name: string, factor: number}
 }
@@ -17,7 +17,7 @@ export async function sendToFeed(clan: string, message: string, points: number) 
 		const channel = await context.getWinFeedChannel();
 		if (!channel || !(channel instanceof TextChannel || channel instanceof NewsChannel)) continue;
 
-		const transaction = context.createBulkTransaction(points, 1);
+		const transaction = context.createPointTransaction(points, 1);
 		const buttons = context.getClaimFactors().map(factor => {
 			const key = storage.put({factor, transaction, original: message});
 			return new ButtonBuilder().setCustomId(key).setLabel(factor.name).setStyle(ButtonStyle.Primary);
@@ -40,10 +40,7 @@ export async function handleFeedInteraction(interaction: Interaction) {
 	const context = getServerContext(interaction.guild);
 	if (!context) return;
 
-	let factorInt = data.factor.factor;
-
-	// TODO: We should check for the exact factor here (including name)
-	if (data.transaction.getAppliedFactor(interaction.user.id) == factorInt) {
+	if (data.transaction.getPart(interaction.user.id)?.multipliers[0] == data.factor) {
 		interaction.reply({
 			embeds: [
 				new EmbedBuilder().setAuthor({name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL()}).setDescription("You have already claimed this win!").setColor(Colors.Red).setTimestamp().toJSON()
@@ -53,17 +50,17 @@ export async function handleFeedInteraction(interaction: Interaction) {
 		return;
 	}
 
-	await data.transaction.apply(interaction.member.id, factorInt);
+	await data.transaction.apply(interaction.member.id, data.factor);
 	await interaction.message.edit({content: formatClaimMessage(data.transaction, data.original)});
 	interaction.reply({
 		embeds: [
-			data.transaction.getPart(interaction.user.id)!.toMessageComponent().buildEmbed(interaction.user, Colors.Green).setColor(Colors.Green)
+			data.transaction.toMessageComponent(interaction.user.id).addressUser(interaction.user).withAuthor(interaction.user).setDynamicColor(Colors.Green)
 		],
 		flags: MessageFlags.Ephemeral
 	}).catch(() => {});
 }
 
-function formatClaimMessage(transaction: BulkPointTransaction, original: string) {
+function formatClaimMessage(transaction: PointTransaction, original: string) {
 	if (transaction.isEmpty()) return original;
 	return `${original}\n\n**Claimed by:**\n${transaction.toMessageComponent().withShortDescription().withoutRewards().toString()}`
 }

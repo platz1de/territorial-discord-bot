@@ -1,7 +1,7 @@
 import {ChatInputCommandInteraction, Colors, PermissionFlagsBits, SlashCommandBuilder, User} from "discord.js";
-import {createPointTransaction} from "../util/PointTransaction.js";
 import {requireServerContext} from "../BotSettingProvider.js";
 import {CommandError} from "../message/CommandError.js";
+import {PointTransaction} from "../util/PointTransaction.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("modifypoints").setDescription("Modify points of a member")
@@ -23,8 +23,9 @@ export default {
 		if (isNaN(points) || points === 0) {
 			throw new CommandError("⚠ You need to specify a valid amount of points!");
 		}
-		const transaction = await createPointTransaction(user.id, context.guild, null, type === 0 ? points : 0, type === 0 ? 0 : points);
+		const transaction = new PointTransaction(context, type === 0 ? points : 0, type === 0 ? 0 : points); // Note: This does NOT include the multiplier
+		await transaction.apply(user.id);
 		context.logAction(interaction.user, `Modified ${type === 0 ? "points" : "wins"} from ${user} by ${points}`, Colors.Yellow);
-		await interaction.editReply({embeds: [transaction.toMessageComponent().buildEmbed(interaction.user, Colors.Yellow, false)]});
+		await interaction.editReply({embeds: [transaction.toMessageComponent().withAuthor(interaction.user).setColor(Colors.Yellow)]});
 	}
 };

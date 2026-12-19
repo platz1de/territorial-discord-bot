@@ -13,7 +13,7 @@ export class ObjectStorage<T> {
 	put(value: T): string {
 		const key = this.generateKey();
 		this.storage.set(key, value);
-		if (this.timeout !== null) setTimeout(() => this.storage.delete(key), this.timeout);
+		if (this.timeout !== null) setTimeout(() => this.storage.delete(key), this.timeout).unref();
 		return key;
 	}
 

@@ -11,7 +11,7 @@ export default {
 		.addUserOption(option => option.setName("member").setDescription("The member to view")),
 	execute: async (interaction: ChatInputCommandInteraction) => {
 		const user: User = interaction.options.getUser("member") || interaction.user;
-		await showProfileEmbed(requireServerContext(interaction), interaction.user, user.id, 0, interaction.editReply);
+		await showProfileEmbed(requireServerContext(interaction), interaction.user, user.id, 0, interaction.editReply.bind(interaction));
 	}
 };
 

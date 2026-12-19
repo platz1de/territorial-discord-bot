@@ -3,12 +3,12 @@ import {ServerContext} from "./ServerContext.js";
 import {db} from "../db/DataBaseManager.js";
 import {getServerContext, ServerSetting} from "../BotSettingProvider.js";
 
-export interface RewardAnswer {
+export type RewardAnswer = Readonly<{
 	type: string,
 	role_type: string,
 	role_amount: number,
 	role_id: string
-}
+}>;
 
 export class RewardManager {
 	private readonly guild: Snowflake;

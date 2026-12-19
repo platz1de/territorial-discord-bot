@@ -92,11 +92,11 @@ export async function handleChannelInteraction(interaction: Interaction) {
 		if (!data) return;
 
 		const points = data.game.playerCount * (data.game.contest ? 2 : 1);
-		const transaction = context.createBulkTransaction(points, 1);
-		await transaction.apply(interaction.user.id, data.factor.factor);
+		const transaction = context.createPointTransaction(points, 1);
+		await transaction.apply(interaction.user.id, data.factor);
 		interaction.reply({
 			embeds: [
-				transaction.getPart(interaction.user.id)!.toMessageComponent().buildEmbed(interaction.user, Colors.Green)
+				transaction.toMessageComponent(interaction.user.id).addressUser(interaction.user).withAuthor(interaction.user).setDynamicColor(Colors.Green)
 			],
 			flags: MessageFlags.Ephemeral
 		}).catch(() => {});
@@ -105,7 +105,7 @@ export async function handleChannelInteraction(interaction: Interaction) {
 		if (channel && channel instanceof TextChannel) {
 			channel.send({
 				embeds: [
-					transaction.getPart(interaction.user.id)!.toMessageComponent().buildEmbed(interaction.user, Colors.Green, false, false).setColor(Colors.Green).setFooter({text: "Action was taken after button press"})
+					transaction.toMessageComponent(interaction.user.id).withAuthor(interaction.user).setColor(Colors.Green).setFooter({text: "Action was taken after button press"})
 				]
 			}).catch(() => {});
 		}

@@ -1,5 +1,5 @@
 import {ChatInputCommandInteraction, Colors, SlashCommandBuilder, User} from "discord.js";
-import {createPointTransaction, PointTransaction} from "../util/PointTransaction.js";
+import {PointTransaction} from "../util/PointTransaction.js";
 import {requireServerContext} from "../BotSettingProvider.js";
 import {CommandError} from "../message/CommandError.js";
 import {validatePointInput} from "../util/EmbedUtil.js";
@@ -16,8 +16,8 @@ export default {
 			throw new CommandError("❌ You can't remove points from other members!");
 		}
 		validatePointInput(points);
-		const multiplier = context.getActiveMultiplier();
-		const transaction = await createPointTransaction(user.id, context.guild, multiplier, -points, -1);
+		const transaction = context.createPointTransaction(-points, -1);
+		await transaction.apply(user.id);
 		if (user.id !== interaction.user.id) {
 			context.logAction(interaction.user, `Removed win of ${points} points from ${user}`, Colors.Yellow);
 		}
@@ -28,7 +28,7 @@ export default {
 export function buildRemoveWinEmbed(user: User, transaction: PointTransaction) {
 	return {
 		embeds: [
-			transaction.toMessageComponent().buildEmbed(user, Colors.Red)
+			transaction.toMessageComponent().addressUser(user).withAuthor(user).setDynamicColor(Colors.Red)
 		]
 	};
 }
