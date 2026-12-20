@@ -4,11 +4,12 @@ import {buildRemoveWinEmbed} from "../commands/RemoveWinCommand.js";
 import {showProfileEmbed} from "../commands/ProfileCommand.js";
 import {buildMultiplierInformation} from "../commands/MultiplierCommand.js";
 import {buildLeaderboardPage} from "../commands/LeaderboardCommand.js";
-import {ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, Colors, Message, NewsChannel, TextChannel, userMention} from "discord.js";
+import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, Message, NewsChannel, TextChannel, TextDisplayBuilder, userMention} from "discord.js";
 import {getServerContext} from "../BotSettingProvider.js";
 import {buildMessageReplyContext} from "./InteractionContext.js";
 import {parsePointInput, POINT_PATTERN} from "./EmbedUtil.js";
 import {CommandError} from "../message/CommandError.js";
+import {InteractableMessage} from "../message/InteractableMessage.js";
 
 export async function handleMessage(message: Message) {
 	let content = message.content;
@@ -23,21 +24,11 @@ export async function handleMessage(message: Message) {
 	let args = content.toLowerCase().split(" ");
 	if (args[0] === "internal_send_message" && message.author.id === config.bot_owner) {
 		let broadcastMessage = content.substring(22);
-		let msg = await message.reply({
-			content: "Are you sure you want to send this message?\n\n" + broadcastMessage,
-			components: [
-				new ActionRowBuilder<ButtonBuilder>().addComponents(
-					new ButtonBuilder().setCustomId("internal_send_message").setLabel("Confirm").setStyle(ButtonStyle.Success)
-				)
-			]
-		});
-		if (!msg) return;
-		const collector = message.channel?.createMessageComponentCollector({time: 60000});
-		collector?.on("collect", async i => {
-			if (!(i instanceof ButtonInteraction) || i.customId !== "internal_send_message") return;
-			if (i.user.id !== message.author.id) return;
-			await i.deferUpdate();
-			await i.editReply("Message sent!");
+		const msg = new InteractableMessage();
+		msg.limitInteractions(config.bot_owner);
+		msg.addComponent(new TextDisplayBuilder().setContent("Are you sure you want to send this message?\n\n" + broadcastMessage));
+		msg.addComponent(new ActionRowBuilder<ButtonBuilder>().addComponents(msg.createButton({style: ButtonStyle.Success, label: "Confirm"}, async i => {
+			await i.reply("Sending message...");
 			let sent = 0;
 			for (const guild of client.guilds.cache.values()) {
 				const settings = getServerContext(guild)?.getSettings();
@@ -47,8 +38,10 @@ export async function handleMessage(message: Message) {
 				if (!(channel instanceof TextChannel || channel instanceof NewsChannel)) continue;
 				await channel.send(broadcastMessage).catch(() => {}).then(() => sent++);
 			}
-			await msg.edit(`Sent message to ${sent} servers!`);
-		});
+			await i.editReply(`Sent message to ${sent} servers!`).catch(() => {});
+			return false;
+		})));
+		await msg.send(buildMessageReplyContext(message));
 		return;
 	}
 
@@ -121,7 +114,7 @@ export async function handleMessage(message: Message) {
 
 	const firstUser = users.values().next().value;
 	if (firstUser) {
-		await showProfileEmbed(context, message.author, firstUser, 0, buildMessageReplyContext(message));
+		await showProfileEmbed(context, message.author, firstUser, buildMessageReplyContext(message));
 		return;
 	}
 
@@ -141,7 +134,7 @@ export async function handleMessage(message: Message) {
 				}
 			}
 		}
-		await showProfileEmbed(context, message.author, user, 0, buildMessageReplyContext(message));
+		await showProfileEmbed(context, message.author, user, buildMessageReplyContext(message));
 		return;
 	}
 }

@@ -54,17 +54,15 @@ client.on(Events.InteractionCreate, async interaction => {
 		const context = getServerContext(interaction.guild);
 		if (!context) return;
 		if (interaction.commandType === ApplicationCommandType.User) {
-			let id = interaction.targetId;
-			if (!id) return;
 			await interaction.deferReply({flags: MessageFlags.Ephemeral});
-			await showProfileEmbed(context, interaction.user, id, 0, interaction.editReply);
+			await showProfileEmbed(context, interaction.user, interaction.targetId, interaction.editReply.bind(interaction));
 		} else if (interaction.commandType === ApplicationCommandType.Message) {
 			let id = interaction.targetId;
 			if (!id) return;
 			let message = await interaction.channel?.messages.fetch(id).catch(() => null);
 			if (!message) return;
 			await interaction.deferReply({flags: MessageFlags.Ephemeral});
-			await showProfileEmbed(context, interaction.user, message.author.id, 0, interaction.editReply);
+			await showProfileEmbed(context, interaction.user, message.author.id, interaction.editReply.bind(interaction));
 		}
 		return;
 	}
@@ -77,6 +75,7 @@ client.on(Events.InteractionCreate, async interaction => {
 		console.error(`Command ${interaction.commandName} not found`);
 		return;
 	}
+	await interaction.deferReply();
 	await safeUserInteraction(interaction, command.execute);
 });
 

@@ -1,4 +1,4 @@
-import {BaseMessageOptions, ButtonStyle, ChatInputCommandInteraction, Colors, Message, ModalSubmitInteraction, SlashCommandBuilder, Snowflake, TextInputStyle, User} from "discord.js";
+import {BaseMessageOptions, ButtonStyle, ChatInputCommandInteraction, Colors, Message, MessageFlags, ModalSubmitInteraction, SlashCommandBuilder, Snowflake, TextInputStyle, User} from "discord.js";
 import {requireServerContext} from "../BotSettingProvider.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {CommandError} from "../message/CommandError.js";
@@ -36,7 +36,7 @@ export async function showAddWinEmbed(context: ServerContext, user: User, points
 		const newPoints = parsePointInput(interaction.fields.getTextInputValue("points"));
 		await transaction.editPoints(newPoints);
 		context.logAction(user, `Edited ${targets.length === 1 ? `<@${targets[0]}>'s` : `<@${user.id}>'s bulk add`} win points by ${newPoints - points} (${points} -> ${newPoints})`, Colors.Yellow);
-		await interaction.editReply({content: "✅ Points edited"});
+		await interaction.reply({content: "✅ Points edited", flags: MessageFlags.Ephemeral});
 		points = newPoints;
 		return true;
 	};

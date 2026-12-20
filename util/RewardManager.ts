@@ -59,7 +59,7 @@ export class RewardManager {
 		return filtered;
 	}
 
-	async getProgress(member: Snowflake): Promise<{role: Snowflake, has: number, needs: number}[]> {
+	getProgress(member: Snowflake): {role: Snowflake, has: number, needs: number}[] {
 		const total = db.total.get({guild: this.guild, member});
 		const progress: {role: Snowflake, has: number, needs: number}[] = [];
 		for (const id of this.hierarchy) {

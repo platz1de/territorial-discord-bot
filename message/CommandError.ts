@@ -7,9 +7,8 @@ export class CommandError extends Error {
 	}
 }
 
-export async function safeUserInteraction<T extends RepliableInteraction, R>(interaction: T, handler: (interaction: T) => Promise<R>, ephemeral: boolean = false): Promise<R | void> {
+export async function safeUserInteraction<T extends RepliableInteraction, R>(interaction: T, handler: (interaction: T) => Promise<R>): Promise<R | void> {
 	try {
-		await interaction.deferReply(ephemeral ? {flags: MessageFlags.Ephemeral} : undefined);
 		return await handler(interaction);
 	} catch (error) {
 		if (error instanceof CommandError) {

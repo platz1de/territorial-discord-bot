@@ -1,8 +1,9 @@
-import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, Colors, EmbedBuilder, Message, SlashCommandBuilder, User} from "discord.js";
+import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonStyle, ChatInputCommandInteraction, Colors, Message, SlashCommandBuilder, User} from "discord.js";
 import {format} from "../util/EmbedUtil.js";
 import {ServerContext} from "../util/ServerContext.js";
 import {db} from "../db/DataBaseManager.js";
 import {requireServerContext} from "../BotSettingProvider.js";
+import {InteractableMessage} from "../message/InteractableMessage.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("leaderboard").setDescription("Show the leaderboard")
@@ -20,61 +21,38 @@ export default {
 export async function buildLeaderboardPage(context: ServerContext, user: User, page: number, wins: boolean, duration: number, reply: (content: BaseMessageOptions) => Promise<Message>) {
 	if (isNaN(duration)) duration = 7;
 	const provider = duration === -1 ? db.total : db.daily;
-	const max: number = Math.ceil((provider.entryCount({guild: context.guild.id, duration})) / 10);
-	page = Math.max(1, Math.min(page, max));
-	const leaderboard = wins ? provider.leaderboard.wins({guild: context.guild.id, page, duration}) : provider.leaderboard.points({guild: context.guild.id, page, duration});
 	let start = new Date(), end = new Date();
 	if (duration !== -1) {
 		start.setUTCHours(0, 0, 0, 0);
 		start.setDate(start.getDate() - duration);
 	}
-	const msg = await reply({
-		embeds: [new EmbedBuilder().setColor(Colors.Blurple)
-			.setAuthor({name: `Leaderboard ${duration === -1 ? `of ${context.guild.name}` : `for last ${duration} days`}`, iconURL: context.guild.iconURL() || undefined})
-			.setDescription(`${duration !== -1 ? `<t:${Math.floor(start.getTime() / 1000)}:F> - <t:${Math.floor(end.getTime() / 1000)}:F>\n` : ``}Showing ${wins ? "wins 🏅" : "points 🏆"}\n⠀\n` + leaderboard.map((entry: any, index: number) => `${(page - 1) * 10 + index + 1}. <@${entry.member}> • ${format(entry.value)}`).join("\n"))
-			.setFooter({text: `Page ${page}/${max}`}).toJSON()
-		],
-		components: [
-			new ActionRowBuilder<ButtonBuilder>().addComponents(
-				new ButtonBuilder().setCustomId("previous").setEmoji("⬅").setStyle(ButtonStyle.Primary).setDisabled(page === 1),
-				new ButtonBuilder().setCustomId("mode").setEmoji(wins ? "🏅" : "🏆").setStyle(ButtonStyle.Secondary),
-				new ButtonBuilder().setCustomId("next").setEmoji("➡").setStyle(ButtonStyle.Primary).setDisabled(page === max)
-			)
-		]
-	});
 
-	if (!msg.channel) return;
-	const collector = msg.channel.createMessageComponentCollector({time: 60000});
-	collector.on("collect", async i => {
-		try {
-			if (i instanceof ButtonInteraction) {
-				if (i.message.id !== msg.id || i.user.id !== user.id) return;
-				await i.deferUpdate();
-				switch (i.customId) {
-					case "previous":
-						page--;
-						break;
-					case "next":
-						page++;
-						break;
-					case "mode":
-						wins = !wins;
-						break;
-				}
-			} else {
-				return;
-			}
-			collector.stop();
-			await buildLeaderboardPage(context, user, page, wins, duration, reply);
-		} catch (e) {
-			console.log(e);
-		}
-	});
+	const message = new InteractableMessage();
+	let update: (page: {page: number, wins: boolean}) => Promise<boolean>;
+	const previous = message.createButton({style: ButtonStyle.Primary, emoji: {name: "⬅"}}, () => update({page: page - 1, wins}));
+	const next = message.createButton({style: ButtonStyle.Primary, emoji: {name: "➡"}}, () => update({page: page + 1, wins}));
+	const mode = message.createButton({style: ButtonStyle.Secondary}, () => update({page, wins: !wins}));
 
-	collector.on("end", async (collected, reason) => {
-		try {
-			reason === "time" && await msg.edit({components: []})
-		} catch (e) {
-		}
+	message.limitInteractions(user.id);
+	update = message.createPaginatedEmbed<{page: number, wins: boolean}>(async (builder, newOptions) => {
+		page = newOptions.page;
+		wins = newOptions.wins;
+
+		const max: number = Math.ceil((provider.entryCount({guild: context.guild.id, duration})) / 10);
+		page = Math.max(1, Math.min(page, max));
+		const leaderboard = wins ? provider.leaderboard.wins({guild: context.guild.id, page, duration}) : provider.leaderboard.points({guild: context.guild.id, page, duration});
+
+		builder.setColor(Colors.Blurple);
+		builder.setAuthor({name: `Leaderboard ${duration === -1 ? `of ${context.guild.name}` : `for last ${duration} days`}`, iconURL: context.guild.iconURL() || undefined});
+		builder.setDescription(`${duration !== -1 ? `<t:${Math.floor(start.getTime() / 1000)}:F> - <t:${Math.floor(end.getTime() / 1000)}:F>\n` : ``}Showing ${wins ? "wins 🏅" : "points 🏆"}\n⠀\n` + leaderboard.map((entry: any, index: number) => `${(page - 1) * 10 + index + 1}. <@${entry.member}> • ${format(entry.value)}`).join("\n"));
+		builder.setFooter({text: `Page ${page}/${max}`});
+
+		previous.setDisabled(page === 1);
+		next.setDisabled(page === max);
+		mode.setEmoji(wins ? "🏅" : "🏆");
 	});
+	message.addComponent(new ActionRowBuilder<ButtonBuilder>().addComponents(previous, mode, next));
+	await update({page, wins});
+
+	await message.send(reply);
 }
