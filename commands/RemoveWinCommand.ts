@@ -1,6 +1,6 @@
 import {ChatInputCommandInteraction, Colors, SlashCommandBuilder, User} from "discord.js";
 import {PointTransaction} from "../util/PointTransaction.js";
-import {requireServerContext} from "../BotSettingProvider.js";
+import {requireServerContext} from "../settings/BotSettingProvider.js";
 import {CommandError} from "../message/CommandError.js";
 import {validatePointInput} from "../util/EmbedUtil.js";
 

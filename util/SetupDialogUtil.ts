@@ -1,4 +1,4 @@
-import {createServerContext, getDefaults, ServerSetting} from "../BotSettingProvider.js";
+import {createServerContext, getDefaults, ServerSetting} from "../settings/BotSettingProvider.js";
 import {ChatInputCommandInteraction, GuildMember, Message, PermissionFlagsBits} from "discord.js";
 import {getCommandId} from "../PointManager.js";
 

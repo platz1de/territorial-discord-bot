@@ -1,8 +1,8 @@
-import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonStyle, ChatInputCommandInteraction, Colors, Message, SlashCommandBuilder, User} from "discord.js";
+import {ActionRowBuilder, ButtonBuilder, ButtonStyle, ChatInputCommandInteraction, Colors, Message, MessageEditOptions, MessageReplyOptions, SlashCommandBuilder, User} from "discord.js";
 import {format} from "../util/EmbedUtil.js";
-import {ServerContext} from "../util/ServerContext.js";
+import {ServerContext} from "../settings/ServerContext.js";
 import {db} from "../db/DataBaseManager.js";
-import {requireServerContext} from "../BotSettingProvider.js";
+import {requireServerContext} from "../settings/BotSettingProvider.js";
 import {InteractableMessage} from "../message/InteractableMessage.js";
 
 export default {
@@ -18,7 +18,7 @@ export default {
 	}
 };
 
-export async function buildLeaderboardPage(context: ServerContext, user: User, page: number, wins: boolean, duration: number, reply: (content: BaseMessageOptions) => Promise<Message>) {
+export async function buildLeaderboardPage(context: ServerContext, user: User, page: number, wins: boolean, duration: number, reply: (content: MessageEditOptions & MessageReplyOptions) => Promise<Message>) {
 	if (isNaN(duration)) duration = 7;
 	const provider = duration === -1 ? db.total : db.daily;
 	let start = new Date(), end = new Date();
@@ -34,7 +34,7 @@ export async function buildLeaderboardPage(context: ServerContext, user: User, p
 	const mode = message.createButton({style: ButtonStyle.Secondary}, () => update({page, wins: !wins}));
 
 	message.limitInteractions(user.id);
-	update = message.createPaginatedEmbed<{page: number, wins: boolean}>(async (builder, newOptions) => {
+	update = message.createPaginatedEmbed<{page: number, wins: boolean}>({page,  wins}, async (builder, newOptions) => {
 		page = newOptions.page;
 		wins = newOptions.wins;
 
@@ -52,7 +52,6 @@ export async function buildLeaderboardPage(context: ServerContext, user: User, p
 		mode.setEmoji(wins ? "🏅" : "🏆");
 	});
 	message.addComponent(new ActionRowBuilder<ButtonBuilder>().addComponents(previous, mode, next));
-	await update({page, wins});
 
 	await message.send(reply);
 }

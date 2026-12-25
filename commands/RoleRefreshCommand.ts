@@ -1,6 +1,6 @@
 import {ChatInputCommandInteraction, PermissionFlagsBits, SlashCommandBuilder} from "discord.js";
-import {Reward} from "../util/RewardManager.js";
-import {requireServerContext} from "../BotSettingProvider.js";
+import {Reward} from "../settings/RewardManager.js";
+import {requireServerContext} from "../settings/BotSettingProvider.js";
 import {CommandError} from "../message/CommandError.js";
 
 export default {
@@ -15,7 +15,7 @@ export default {
 			throw new CommandError("❌ Failed to find the requested member!");
 		}
 		const eligible: Reward[] = await context.rewards.calculateEligibleRoles(user.id);
-		if (context.isOnlyHighestRole()) {
+		if (context.rewardMode.is("highest")) {
 			const filtered = context.rewards.filterByHierarchy(eligible);
 			if (filtered.length > 0) {
 				const eligibleRoles = eligible.map(r => r.role_id);

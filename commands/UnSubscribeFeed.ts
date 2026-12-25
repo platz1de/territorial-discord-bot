@@ -1,5 +1,5 @@
 import {ActionRowBuilder, ButtonBuilder, ButtonStyle, ChatInputCommandInteraction, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder} from "discord.js";
-import {requireServerContext} from "../BotSettingProvider.js";
+import {requireServerContext} from "../settings/BotSettingProvider.js";
 import {CommandError} from "../message/CommandError.js";
 import {InteractableMessage} from "../message/InteractableMessage.js";
 

@@ -1,6 +1,6 @@
 import {ChatInputCommandInteraction, PermissionFlagsBits, SlashCommandBuilder} from "discord.js";
 import {startDialog} from "../util/SetupDialogUtil.js";
-import {getServerContext} from "../BotSettingProvider.js";
+import {getServerContext} from "../settings/BotSettingProvider.js";
 import {CommandError} from "../message/CommandError.js";
 
 export default {

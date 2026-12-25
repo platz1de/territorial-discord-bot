@@ -1,6 +1,6 @@
 import {ChatInputCommandInteraction, NewsChannel, PermissionFlagsBits, SlashCommandBuilder, TextChannel} from "discord.js";
 import {createConfirmationEmbed} from "../util/EmbedUtil.js";
-import {requireServerContext} from "../BotSettingProvider.js";
+import {requireServerContext} from "../settings/BotSettingProvider.js";
 import {CommandError} from "../message/CommandError.js";
 
 export default {

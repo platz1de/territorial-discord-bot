@@ -1,10 +1,12 @@
 import * as fs from "fs";
 import {Guild, Interaction, Snowflake} from "discord.js";
-import {client} from "./PointManager.js";
-import {ServerContext} from "./util/ServerContext.js";
-import rawSettings from "./settings.json" with {type: "json"};
-import {subscribe, unsubscribe} from "./util/GameDataDistributor.js";
-import {CommandError} from "./message/CommandError.js";
+import {client} from "../PointManager.js";
+import {ServerContext} from "./ServerContext.js";
+import rawSettings from "../settings.json" with {type: "json"};
+import {subscribe, unsubscribe} from "../util/GameDataDistributor.js";
+import {CommandError} from "../message/CommandError.js";
+import {ReferencableObject} from "../util/ReferenceableObject.js";
+import {getOrSendMessage} from "../util/ClaimWinChannel.js";
 
 export interface MultiplierSetting {
 	amount: number,
@@ -12,14 +14,14 @@ export interface MultiplierSetting {
 	description: string
 }
 
-export interface ServerSetting {
+export type ServerSetting = {
 	roles: "all" | "highest",
 	auto_points: boolean,
 	readonly guild_id: Snowflake,
 	tag: string | null,
 	channel_id: Snowflake[],
-	log_channel_id: string,
-	update_channel_id: string,
+	log_channel_id: Snowflake | null,
+	update_channel_id: Snowflake | null,
 	mod_roles: Snowflake[],
 	rewards: {role_id: string, type: "points" | "wins", count: number}[],
 	multiplier: MultiplierSetting | null,
@@ -61,7 +63,7 @@ export function getDefaults(guild: Snowflake): ServerSetting {
 }
 
 function updateSettings() {
-	fs.writeFile("./settings.json", JSON.stringify(Array.from(servers), null, 4), (err) => {
+	fs.writeFile("./settings.json", JSON.stringify(Array.from(servers.values()), null, 4), (err) => {
 		if (err) {
 			console.error(err);
 		}
@@ -85,14 +87,26 @@ export function createServerContext(guild: Guild, settings: ServerSetting) {
 	if (guild.id !== settings.guild_id) throw new Error(`Server id ${guild.id} does not match ${settings.guild_id} of settings`);
 	if (servers.has(guild.id)) throw new Error(`Server ${guild.id} already exists`);
 
-	const context = new ServerContext(guild, new Proxy(settings, {
-		set(target, prop, value, receiver) {
-			dirty = true;
-			return Reflect.set(target, prop, value, receiver);
+	const context = new ServerContext(guild, new ReferencableObject(settings, (key, old) => {
+		dirty = true;
+
+		if (key === "claim_channel" || key === "claim_channel_description" || key === "factor_buttons") {
+			getOrSendMessage(context).catch(() => {});
+		} else if (key === "tag") {
+			const newTag = context.clan.get();
+			const oldTag = old as ServerSetting["tag"];
+			if (oldTag === newTag) return;
+
+			if (oldTag) clanCache.get(oldTag)?.delete(context);
+
+			if (newTag) {
+				if (!clanCache.has(newTag)) clanCache.set(newTag, new Set());
+				clanCache.get(newTag)?.add(context);
+			}
 		}
 	}));
 
-	console.log(`Added new server ${guild.id}`);
+	console.log(`Added new server ${guild.id}`); // TODO: don't log when initializing
 	servers.set(guild.id, settings);
 	contexts.set(guild.id, context);
 	dirty = true;
@@ -110,7 +124,7 @@ export function createServerContext(guild: Guild, settings: ServerSetting) {
 export function removeServerSetting(guild: Snowflake) {
 	const context = contexts.get(guild);
 	if (context) {
-		const tag = context.getClanTag();
+		const tag = context.clan.get();
 		if (tag) clanCache.get(tag)?.delete(context);
 
 		context.getWebhooks().forEach(webhook => unsubscribe(webhook.clan, webhook.url));
@@ -119,20 +133,6 @@ export function removeServerSetting(guild: Snowflake) {
 	servers.delete(guild);
 	contexts.delete(guild);
 	dirty = true;
-}
-
-export function updateClanTag(context: ServerContext, newTag: string | null) {
-	const oldTag = context.getClanTag();
-	if (oldTag === newTag) return;
-
-	if (oldTag) clanCache.get(oldTag)?.delete(context);
-
-	if (newTag) {
-		if (!clanCache.has(newTag)) {
-			clanCache.set(newTag, new Set());
-		}
-		clanCache.get(newTag)?.add(context);
-	}
 }
 
 export function getServersForClan(tag: string): ReadonlySet<ServerContext> {

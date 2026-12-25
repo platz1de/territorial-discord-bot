@@ -1,6 +1,6 @@
-import {BaseMessageOptions, ButtonStyle, ChatInputCommandInteraction, Colors, Message, MessageFlags, ModalSubmitInteraction, SlashCommandBuilder, Snowflake, TextInputStyle, User} from "discord.js";
-import {requireServerContext} from "../BotSettingProvider.js";
-import {ServerContext} from "../util/ServerContext.js";
+import {ActionRowBuilder, ButtonBuilder, ButtonStyle, ChatInputCommandInteraction, Colors, Message, MessageEditOptions, MessageFlags, MessageReplyOptions, ModalSubmitInteraction, SlashCommandBuilder, Snowflake, TextInputStyle, User} from "discord.js";
+import {requireServerContext} from "../settings/BotSettingProvider.js";
+import {ServerContext} from "../settings/ServerContext.js";
 import {CommandError} from "../message/CommandError.js";
 import {parsePointInput, validatePointInput} from "../util/EmbedUtil.js";
 import {InteractableMessage} from "../message/InteractableMessage.js";
@@ -27,7 +27,7 @@ export default {
 	}
 };
 
-export async function showAddWinEmbed(context: ServerContext, user: User, points: number, targets: Snowflake[], transaction: PointTransaction, reply: (content: BaseMessageOptions) => Promise<Message>) {
+export async function showAddWinEmbed(context: ServerContext, user: User, points: number, targets: Snowflake[], transaction: PointTransaction, reply: (content: MessageEditOptions & MessageReplyOptions) => Promise<Message>) {
 	const message = new InteractableMessage();
 	message.limitInteractions(user.id);
 	message.addEmbed(transaction.toMessageComponent().addressUser(user).withAuthor(user).setDynamicColor(Colors.Green));
@@ -41,10 +41,10 @@ export async function showAddWinEmbed(context: ServerContext, user: User, points
 		return true;
 	};
 
-	message.addComponent(message.createModalButton({style: ButtonStyle.Primary, label: "Edit", emoji: {name: "📝"}}, builder => builder.setTitle("Edit Points").addLabelComponents(
+	message.addComponent(new ActionRowBuilder<ButtonBuilder>().addComponents(message.createModalButton({style: ButtonStyle.Primary, label: "Edit", emoji: {name: "📝"}}, builder => builder.setTitle("Edit Points").addLabelComponents(
 			builder => builder.setLabel("The corrected amount of points").setTextInputComponent(builder => builder.setCustomId("points").setPlaceholder("Points").setValue(points.toString()).setStyle(TextInputStyle.Short).setRequired(true).setMinLength(1).setMaxLength(10))),
 		editHandler
-	));
+	)));
 
 	await message.send(reply);
 }

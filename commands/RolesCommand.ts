@@ -1,18 +1,10 @@
-import {ChatInputCommandInteraction, Colors, EmbedBuilder, SlashCommandBuilder} from "discord.js";
-import {Reward} from "../util/RewardManager.js";
-import {requireServerContext} from "../BotSettingProvider.js";
+import {ChatInputCommandInteraction, SlashCommandBuilder} from "discord.js";
+import {requireServerContext} from "../settings/BotSettingProvider.js";
 
 export default {
 	slashData: new SlashCommandBuilder().setName("roles").setDescription("See a list off all available role rewards"),
 	execute: async (interaction: ChatInputCommandInteraction) => {
 		const context = requireServerContext(interaction);
-		const roles: Reward[] = context.rewards.getRewardList();
-		await interaction.editReply({
-			embeds: [
-				new EmbedBuilder().setAuthor({name: `Available reward roles`, iconURL: context.guild.iconURL() || undefined})
-					.setDescription(roles.length === 0 ? "None" : roles.map(role => `<@&${role.role_id}> • Reach ${role.count} ${role.type}`).join("\n")
-					).setColor(Colors.Blurple).setTimestamp().toJSON()
-			]
-		});
+		await context.rewards.showRewardList(interaction.editReply.bind(interaction));
 	}
 };

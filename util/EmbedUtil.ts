@@ -1,5 +1,5 @@
 import {Colors, EmbedBuilder, User} from "discord.js";
-import {RewardAnswer} from "./RewardManager.js";
+import {RewardAnswer} from "../settings/RewardManager.js";
 import {CommandError} from "../message/CommandError.js";
 
 export function createErrorEmbed(user: User, message: string) {

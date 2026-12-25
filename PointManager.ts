@@ -1,7 +1,7 @@
 import {ApplicationCommandType, ChatInputCommandInteraction, Client, Collection, ContextMenuCommandBuilder, Events, GatewayIntentBits, GuildMember, Message, MessageFlags, REST, Routes, SlashCommandBuilder} from "discord.js";
-import * as rewards from "./util/RewardManager.js";
+import * as rewards from "./settings/RewardManager.js";
 import {handleDialog, hasDialog} from "./util/SetupDialogUtil.js";
-import {getServerContext, loadSettings, removeServerSetting} from "./BotSettingProvider.js";
+import {getServerContext, loadSettings, removeServerSetting} from "./settings/BotSettingProvider.js";
 import {handleMessage} from "./util/EntryMessageHandler.js";
 import {handleFeedInteraction} from "./util/ClaimWinFeed.js";
 import {handleChannelInteraction} from "./util/ClaimWinChannel.js";

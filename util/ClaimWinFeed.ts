@@ -1,5 +1,5 @@
-import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder, GuildMember, Interaction, MessageFlags, NewsChannel, TextChannel} from "discord.js";
-import {getServerContext, getServersForClan} from "../BotSettingProvider.js";
+import {Colors, EmbedBuilder, GuildMember, Interaction, MessageFlags} from "discord.js";
+import {getServerContext, getServersForClan} from "../settings/BotSettingProvider.js";
 import {ObjectStorage} from "./ObjectStorage.js";
 import {PointTransaction} from "./PointTransaction.js";
 
@@ -14,20 +14,14 @@ type ClaimWinFeedData = {
 
 export async function sendToFeed(clan: string, message: string, points: number) {
 	for (const context of getServersForClan(clan)) {
-		const channel = await context.getWinFeedChannel();
-		if (!channel || !(channel instanceof TextChannel || channel instanceof NewsChannel)) continue;
+		const channel = await context.winFeed.fetch();
+		if (!channel) continue;
 
 		const transaction = context.createPointTransaction(points, 1);
-		const buttons = context.getClaimFactors().map(factor => {
-			const key = storage.put({factor, transaction, original: message});
-			return new ButtonBuilder().setCustomId(key).setLabel(factor.name).setStyle(ButtonStyle.Primary);
-		});
 
 		let msg = await channel.send({
 			content: message,
-			components: [
-				new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)
-			]
+			components: [context.factorButtons.buildButtons(factor => storage.put({factor, transaction, original: message}))]
 		}).catch(() => {});
 		if (msg) setTimeout(() => msg.edit({components: []}).catch(() => {}), CLAIM_TIME);
 	}

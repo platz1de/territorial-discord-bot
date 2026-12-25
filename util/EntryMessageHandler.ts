@@ -4,8 +4,8 @@ import {buildRemoveWinEmbed} from "../commands/RemoveWinCommand.js";
 import {showProfileEmbed} from "../commands/ProfileCommand.js";
 import {buildMultiplierInformation} from "../commands/MultiplierCommand.js";
 import {buildLeaderboardPage} from "../commands/LeaderboardCommand.js";
-import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, Message, NewsChannel, TextChannel, TextDisplayBuilder, userMention} from "discord.js";
-import {getServerContext} from "../BotSettingProvider.js";
+import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, Message, TextDisplayBuilder, userMention} from "discord.js";
+import {getServerContext} from "../settings/BotSettingProvider.js";
 import {buildMessageReplyContext} from "./InteractionContext.js";
 import {parsePointInput, POINT_PATTERN} from "./EmbedUtil.js";
 import {CommandError} from "../message/CommandError.js";
@@ -28,14 +28,13 @@ export async function handleMessage(message: Message) {
 		msg.limitInteractions(config.bot_owner);
 		msg.addComponent(new TextDisplayBuilder().setContent("Are you sure you want to send this message?\n\n" + broadcastMessage));
 		msg.addComponent(new ActionRowBuilder<ButtonBuilder>().addComponents(msg.createButton({style: ButtonStyle.Success, label: "Confirm"}, async i => {
-			await i.reply("Sending message...");
+			await i.editReply("Sending message...");
 			let sent = 0;
 			for (const guild of client.guilds.cache.values()) {
-				const settings = getServerContext(guild)?.getSettings();
-				if (!settings) continue;
-				if (!settings.update_channel_id) continue;
-				const channel = guild.channels.cache.get(settings.update_channel_id);
-				if (!(channel instanceof TextChannel || channel instanceof NewsChannel)) continue;
+				const context = getServerContext(guild);
+				if (!context) continue;
+				const channel = await context.updateChannel.fetch();
+				if (!channel) continue;
 				await channel.send(broadcastMessage).catch(() => {}).then(() => sent++);
 			}
 			await i.editReply(`Sent message to ${sent} servers!`).catch(() => {});
@@ -70,7 +69,7 @@ export async function handleMessage(message: Message) {
 
 	const ADD_PATTERN = /(a(dd)?|register)(-?(win|points))?|win|points/;
 	const REMOVE_PATTERN = /r(emove)?(-?(win|points))?/;
-	if (args.length > 0 && (ADD_PATTERN.test(args[0]) || REMOVE_PATTERN.test(args[0]) || POINT_PATTERN.test(args.join(" "))) && !context.getSettings().channel_id.includes(message.channelId)) {
+	if (args.length > 0 && (ADD_PATTERN.test(args[0]) || REMOVE_PATTERN.test(args[0]) || POINT_PATTERN.test(args.join(" "))) && !context.entryChannels.has(message.channelId)) {
 		if (ADD_PATTERN.test(args[0])) args.shift();
 		let factor = 1;
 		if (REMOVE_PATTERN.test(args[0])) {

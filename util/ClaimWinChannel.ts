@@ -1,8 +1,8 @@
-import {ActionRowBuilder, ButtonBuilder, ButtonStyle, Colors, EmbedBuilder, Interaction, Message, MessageFlags, NewsChannel, Snowflake, StringSelectMenuBuilder, TextChannel} from "discord.js";
+import {ActionRowBuilder, Colors, EmbedBuilder, Interaction, Message, MessageFlags, Snowflake, StringSelectMenuBuilder, TextChannel} from "discord.js";
 import {client} from "../PointManager.js";
 import {getCacheForClan} from "./GameDataDistributor.js";
-import {ServerContext} from "./ServerContext.js";
-import {getServerContext} from "../BotSettingProvider.js";
+import {ServerContext} from "../settings/ServerContext.js";
+import {getServerContext} from "../settings/BotSettingProvider.js";
 import {ObjectStorage} from "./ObjectStorage.js";
 import {ClanGame} from "./ClanGame.js";
 
@@ -10,8 +10,8 @@ const guilds: Map<Snowflake, ObjectStorage<{name: string, factor: number}>> = ne
 const storage = new ObjectStorage<{game: ClanGame, factor: {name: string, factor: number}}>(20 * 60 * 1000);
 
 export async function getOrSendMessage(context: ServerContext) {
-	const channel = await context.getClaimChannel();
-	if (!channel || !(channel instanceof TextChannel || channel instanceof NewsChannel)) return;
+	const channel = await context.claimChannel.fetch();
+	if (!channel) return;
 	const history = await channel.messages.fetch({limit: 100});
 	let message: Message | undefined;
 	for (const msg of history.values()) {
@@ -23,15 +23,11 @@ export async function getOrSendMessage(context: ServerContext) {
 
 	const guildStorage = new ObjectStorage<{name: string, factor: number}>();
 	guilds.set(context.guild.id, guildStorage);
-	const buttons = context.getClaimFactors().map(factor =>
-		new ButtonBuilder().setCustomId(guildStorage.put(factor)).setLabel(factor.name).setStyle(ButtonStyle.Primary));
 	let content = {
 		embeds: [
-			new EmbedBuilder().setTitle("Claim Win").setDescription(context.getSettings().claim_channel_description).setColor(Colors.Blue).setFooter({text: "Click the button below to claim your win"}).toJSON()
+			new EmbedBuilder().setTitle("Claim Win").setDescription(context.claimChannelDescription.get()).setColor(Colors.Blue).setFooter({text: "Click the button below to claim your win"}).toJSON()
 		],
-		components: [
-			new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)
-		]
+		components: [context.factorButtons.buildButtons(factor => guildStorage.put(factor))]
 	};
 	if (!message) {
 		try {
@@ -52,7 +48,7 @@ export async function handleChannelInteraction(interaction: Interaction) {
 	if (interaction.isButton()) {
 		const factor = guilds.get(context.guild.id)?.get(interaction.customId);
 		if (!factor) return;
-		let clan = context.getClanTag();
+		let clan = context.clan.get();
 		if (!clan) {
 			interaction.reply({
 				embeds: [
@@ -101,7 +97,8 @@ export async function handleChannelInteraction(interaction: Interaction) {
 			flags: MessageFlags.Ephemeral
 		}).catch(() => {});
 		// TODO: make this channel configurable
-		let channel = client.channels.cache.get(context.getSettings().channel_id[0]);
+		const id = context.entryChannels.first();
+		let channel = id ? client.channels.cache.get(id) : null;
 		if (channel && channel instanceof TextChannel) {
 			channel.send({
 				embeds: [

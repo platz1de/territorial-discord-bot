@@ -2,9 +2,9 @@ import {ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonStyle, ChatIn
 import {client} from "../PointManager.js";
 import {format} from "../util/EmbedUtil.js";
 import {renderDualChart} from "../util/GraphRenderer.js";
-import {ServerContext} from "../util/ServerContext.js";
+import {ServerContext} from "../settings/ServerContext.js";
 import {db} from "../db/DataBaseManager.js";
-import {requireServerContext} from "../BotSettingProvider.js";
+import {requireServerContext} from "../settings/BotSettingProvider.js";
 import {InteractableMessage} from "../message/InteractableMessage.js";
 
 export default {
@@ -31,13 +31,10 @@ export async function showProfileEmbed(context: ServerContext, user: User, targe
 	const profile = message.createButton({style: ButtonStyle.Primary, emoji: {name: "👤"}}, () => update(0));
 	const progress = message.createButton({style: ButtonStyle.Primary, emoji: {name: "🚀"}}, () => update(1));
 	const chart = message.createButton({style: ButtonStyle.Primary, emoji: {name: "📊"}}, () => update(2));
-	update = message.createPaginatedEmbed(async (builder, page) => {
+	update = message.createPaginatedEmbed(0, async (builder, page) => {
 		builder.setAuthor(author);
 		builder.setTimestamp();
 		builder.setColor(Colors.Green);
-		builder.setFields();
-		builder.setImage(null);
-		builder.setDescription(null);
 		switch (page) {
 			case 0:
 				const global = db.total.get({guild: context.guild.id, member: target});
@@ -71,6 +68,5 @@ export async function showProfileEmbed(context: ServerContext, user: User, targe
 		chart.setDisabled(page === 2);
 	});
 	message.addComponent(new ActionRowBuilder<ButtonBuilder>().addComponents(profile, progress, chart));
-	await update(0);
 	await message.send(reply);
 }

@@ -1,9 +1,9 @@
 import {Snowflake} from "discord.js";
-import {normalizeChanges, RewardAnswer} from "./RewardManager.js";
+import {normalizeChanges, RewardAnswer} from "../settings/RewardManager.js";
 import {db} from "../db/DataBaseManager.js";
 import {PointTransactionMessageComponent} from "../message/PointTransactionMessageComponent.js";
 import {Mutable} from "./UtilityTypes.js";
-import {ServerContext} from "./ServerContext.js";
+import {ServerContext} from "../settings/ServerContext.js";
 
 export type PointMultiplier = Readonly<{
 	name: string;
